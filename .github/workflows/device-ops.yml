@@ -34,6 +34,13 @@ jobs:
       - name: Device ops smoke test
         run: python3 scripts/smoke_device_ops.py
 
+      - name: Debug device ops path on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.fork.yml exec -T backend sh -c 'pwd; echo ---; grep -A4 -n device_ops config.yaml || true; echo ---; ls -la /app/data || true; echo ---; find /app -maxdepth 6 -type d -name device-ops 2>/dev/null || true'
+          echo "--- host data ---"
+          find data -maxdepth 5 -type f 2>/dev/null | head -20 || true
+
       - name: Dump compose logs on failure
         if: failure()
         run: docker compose -f docker-compose.fork.yml logs --no-color
