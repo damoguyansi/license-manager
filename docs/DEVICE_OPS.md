@@ -172,7 +172,18 @@ docker compose -f docker-compose.fork.yml up -d --build
 - 后端 `Dockerfile.backend`（Go 多阶段，`CGO_ENABLED=0`）。
 - 前端 `Dockerfile.frontend`（Node 构建 + Nginx，`/api` 反代到 `backend:18888`）。
 - 数据库使用官方 `mysql:8.0` 镜像。
-- 推送镜像到 GHCR 见 `.github/workflows/device-ops.yml`（手动触发 `workflow_dispatch` 或推 `main`）。
+- 预构建镜像（本 fork 的 workflow 已推送）：
+  - `ghcr.io/damoguyansi/license-manager-backend:latest`
+  - `ghcr.io/damoguyansi/license-manager-frontend:latest`
+  - 私有包需先 `docker login ghcr.io -u damoguyansi`（PAT 需 `read:packages`）；可在 GitHub 包设置里改成 public。
+  - 使用预构建镜像：
+    ```bash
+    BACKEND_IMAGE=ghcr.io/damoguyansi/license-manager-backend:latest \
+    FRONTEND_IMAGE=ghcr.io/damoguyansi/license-manager-frontend:latest \
+    docker compose -f docker-compose.fork.yml up -d --no-build
+    ```
+- 推送镜像到 GHCR 见 `.github/workflows/device-ops.yml`（手动触发 `workflow_dispatch` 或推 `main`）；仓库需把 Actions 的 Workflow permissions 设为 Read and write（`Settings → Actions → General`），否则 `GITHUB_TOKEN` 推 GHCR 会 `denied`。
+- `./data` 由容器内 root 写入（目录 0700）；宿主机查看用 `sudo` 或 `docker compose exec backend`。如果希望宿主机直接可读，可把 `deviceops/store.go` 里的目录/文件权限改成 `0750/0640`，或让容器以对应 UID 运行。
 
 ## 5. 冒烟
 
