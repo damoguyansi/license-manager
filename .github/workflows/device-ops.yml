@@ -32,7 +32,8 @@ jobs:
           docker compose -f docker-compose.fork.yml up -d --no-build
 
       - name: Device ops smoke test
-        run: python3 scripts/smoke_device_ops.py
+        # backend 容器以 root 写 ./data（目录 0700），CI 用 sudo 读取结果文件
+        run: sudo -E python3 scripts/smoke_device_ops.py
 
       - name: Debug device ops path on failure
         if: failure()
