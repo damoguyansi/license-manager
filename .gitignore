@@ -25,3 +25,6 @@ frontend/test
 *.sln
 *.sw?
 .env
+
+# 设备运维结果目录（docker compose 持久化）
+data/

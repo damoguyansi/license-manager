@@ -100,8 +100,12 @@
     "noCustomer": "No customer",
     "noRecentAuthorizations": "No recent authorizations",
     "noRecentActivations": "No recent activations",
-    "recentAuthorizations": { "title": "Recent Authorizations" },
-    "recentActivations": { "title": "Recent Activations" },
+    "recentAuthorizations": {
+      "title": "Recent Authorizations"
+    },
+    "recentActivations": {
+      "title": "Recent Activations"
+    },
     "columns": {
       "customerName": "Customer",
       "description": "Description",
@@ -463,6 +467,46 @@
             "downloadSuccess": "License file download started",
             "downloadError": "Failed to download license file",
             "missingLicense": "License information not found"
+          },
+          "deviceOps": {
+            "refresh": "Refresh Snapshot",
+            "backup": "Create Local Backup",
+            "viewResult": "View Latest Result",
+            "dialogTitle": "Device Snapshot & Backup",
+            "submitted": "Request queued. Waiting for the next device heartbeat.",
+            "pendingTitle": "Pending: {action} ({status})",
+            "refreshTitle": "Latest Refresh Snapshot",
+            "backupTitle": "Latest Backup",
+            "status": {
+              "pending": "Waiting for device",
+              "claimed": "Waiting for result",
+              "expired": "Unknown",
+              "ok": "Done",
+              "busy": "Device busy",
+              "failed": "Failed"
+            },
+            "actions": {
+              "refresh": "Refresh Snapshot",
+              "backup": "Create Local Backup"
+            },
+            "sampledAt": "Sampled at",
+            "receivedAt": "Received at",
+            "finishedAt": "Finished at",
+            "accounts": "Accounts",
+            "proxies": "Proxies",
+            "groups": "Groups",
+            "load": "Runtime load",
+            "bytes": "Size",
+            "file": "File",
+            "error": "Error",
+            "noData": "No data yet",
+            "reload": "Reload",
+            "close": "Close",
+            "room": "Room",
+            "state": "State",
+            "accountCount": "Accounts",
+            "loadError": "Failed to load device ops state",
+            "triggerError": "Failed to queue device op"
           }
         },
         "licenseModal": {
@@ -498,10 +542,10 @@
         "actions": {
           "copyCode": "Copy License Code",
           "updateLicense": "Update License",
-      "changeValidity": "Change Validity Period",
-      "revokeLicense": "Revoke License",
-      "deleteLicense": "Delete License",
-      "downloadCertificate": "Download Authorization File",
+          "changeValidity": "Change Validity Period",
+          "revokeLicense": "Revoke License",
+          "deleteLicense": "Delete License",
+          "downloadCertificate": "Download Authorization File",
           "backToList": "Back to licenses"
         },
         "updateDialog": {
@@ -554,14 +598,14 @@
           "revokeReasonPlaceholder": "Please enter revocation reason",
           "revokeReasonRequired": "Revocation reason is required",
           "revokeReasonMax": "Revocation reason cannot exceed 500 characters",
-      "revokeSuccess": "License revoked successfully",
-      "revokeError": "Failed to revoke the license, please try again later",
-      "deleteLicenseTitle": "Delete License",
-      "deleteLicenseConfirm": "Permanently delete this revoked license? The device can be bound again after deletion. This action cannot be undone.",
-      "deleteLicenseConfirmButton": "Delete",
-      "deleteLicenseSuccess": "License deleted successfully",
-      "deleteLicenseError": "Failed to delete the license, please try again later",
-      "loadError": "Failed to load license details",
+          "revokeSuccess": "License revoked successfully",
+          "revokeError": "Failed to revoke the license, please try again later",
+          "deleteLicenseTitle": "Delete License",
+          "deleteLicenseConfirm": "Permanently delete this revoked license? The device can be bound again after deletion. This action cannot be undone.",
+          "deleteLicenseConfirmButton": "Delete",
+          "deleteLicenseSuccess": "License deleted successfully",
+          "deleteLicenseError": "Failed to delete the license, please try again later",
+          "loadError": "Failed to load license details",
           "missingId": "Missing license ID"
         }
       },

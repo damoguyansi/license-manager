@@ -100,8 +100,12 @@
     "noCustomer": "顧客未設定",
     "noRecentAuthorizations": "最近の認可はありません",
     "noRecentActivations": "最近の有効化はありません",
-    "recentAuthorizations": { "title": "最近の認可" },
-    "recentActivations": { "title": "最近の有効化" },
+    "recentAuthorizations": {
+      "title": "最近の認可"
+    },
+    "recentActivations": {
+      "title": "最近の有効化"
+    },
     "columns": {
       "customerName": "顧客名",
       "description": "説明",
@@ -463,6 +467,46 @@
             "downloadSuccess": "ライセンスファイルのダウンロードを開始しました",
             "downloadError": "ライセンスファイルのダウンロードに失敗しました",
             "missingLicense": "ライセンス情報が見つかりません"
+          },
+          "deviceOps": {
+            "refresh": "状態を更新",
+            "backup": "ローカルバックアップを作成",
+            "viewResult": "最新結果を表示",
+            "dialogTitle": "デバイス状態とバックアップ",
+            "submitted": "送信しました。次回のハートビートを待っています。",
+            "pendingTitle": "待機中：{action}（{status}）",
+            "refreshTitle": "最新の状態スナップショット",
+            "backupTitle": "最新のバックアップ",
+            "status": {
+              "pending": "デバイス待ち",
+              "claimed": "結果待ち",
+              "expired": "不明",
+              "ok": "完了",
+              "busy": "デバイス忙しい",
+              "failed": "失敗"
+            },
+            "actions": {
+              "refresh": "状態を更新",
+              "backup": "ローカルバックアップを作成"
+            },
+            "sampledAt": "サンプル時刻",
+            "receivedAt": "受信時刻",
+            "finishedAt": "完了時刻",
+            "accounts": "アカウント",
+            "proxies": "プロキシ",
+            "groups": "グループ",
+            "load": "実行負荷",
+            "bytes": "サイズ",
+            "file": "ファイル",
+            "error": "エラー",
+            "noData": "データなし",
+            "reload": "再読み込み",
+            "close": "閉じる",
+            "room": "ルーム",
+            "state": "状態",
+            "accountCount": "アカウント数",
+            "loadError": "デバイス状態の取得に失敗しました",
+            "triggerError": "デバイス操作の送信に失敗しました"
           }
         },
         "licenseModal": {
@@ -498,10 +542,10 @@
         "actions": {
           "copyCode": "ライセンスコードをコピー",
           "updateLicense": "ライセンス更新",
-      "changeValidity": "有効期限を変更",
-      "revokeLicense": "ライセンス取り消し",
-      "deleteLicense": "ライセンスを削除",
-      "downloadCertificate": "認証ファイルをダウンロード",
+          "changeValidity": "有効期限を変更",
+          "revokeLicense": "ライセンス取り消し",
+          "deleteLicense": "ライセンスを削除",
+          "downloadCertificate": "認証ファイルをダウンロード",
           "backToList": "ライセンス一覧に戻る"
         },
         "updateDialog": {
@@ -554,14 +598,14 @@
           "revokeReasonPlaceholder": "取り消し理由を入力してください",
           "revokeReasonRequired": "取り消し理由は必須です",
           "revokeReasonMax": "取り消し理由は500文字以内で入力してください",
-      "revokeSuccess": "ライセンスを正常に取り消しました",
-      "revokeError": "ライセンスの取り消しに失敗しました。後でもう一度お試しください",
-      "deleteLicenseTitle": "ライセンスを削除",
-      "deleteLicenseConfirm": "この取り消し済みライセンスを完全に削除しますか？削除後は同じデバイスを再登録できます。この操作は元に戻せません。",
-      "deleteLicenseConfirmButton": "削除する",
-      "deleteLicenseSuccess": "ライセンスを削除しました",
-      "deleteLicenseError": "ライセンスの削除に失敗しました。後でもう一度お試しください",
-      "loadError": "ライセンス詳細の読み込みに失敗しました",
+          "revokeSuccess": "ライセンスを正常に取り消しました",
+          "revokeError": "ライセンスの取り消しに失敗しました。後でもう一度お試しください",
+          "deleteLicenseTitle": "ライセンスを削除",
+          "deleteLicenseConfirm": "この取り消し済みライセンスを完全に削除しますか？削除後は同じデバイスを再登録できます。この操作は元に戻せません。",
+          "deleteLicenseConfirmButton": "削除する",
+          "deleteLicenseSuccess": "ライセンスを削除しました",
+          "deleteLicenseError": "ライセンスの削除に失敗しました。後でもう一度お試しください",
+          "loadError": "ライセンス詳細の読み込みに失敗しました",
           "missingId": "ライセンスIDが不足しています"
         }
       },

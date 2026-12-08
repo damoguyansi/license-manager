@@ -1,6 +1,110 @@
 <template>
   <div class="license-info-container" v-loading="loading">
     <el-dialog
+      v-model="deviceOpVisible"
+      class="device-op-dialog"
+      :title="t('pages.licenses.detail.licenseInfo.deviceOps.dialogTitle')"
+      width="760px"
+      destroy-on-close
+    >
+      <div v-loading="deviceOpLoading" class="device-op-body">
+        <el-alert
+          v-if="deviceOpState?.pending"
+          :title="deviceOpPendingTitle"
+          :type="deviceOpState.pending.status === 'expired' ? 'warning' : 'info'"
+          :closable="false"
+          show-icon
+        />
+
+        <div v-if="deviceOpState?.refresh" class="device-op-block">
+          <h4>{{ t('pages.licenses.detail.licenseInfo.deviceOps.refreshTitle') }}</h4>
+          <el-descriptions :column="3" border size="small">
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.state')">
+              {{ deviceOpStatusLabel(deviceOpState.refresh.status) }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.sampledAt')">
+              {{ formatDateTime(deviceOpState.refresh.sampled_at || '') }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.receivedAt')">
+              {{ formatDateTime(deviceOpState.refresh.received_at) }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accounts')">
+              {{ deviceOpAccountsText(deviceOpState.refresh) }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxies')">
+              {{ deviceOpProxiesText(deviceOpState.refresh) }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">
+              {{ deviceOpLoadText(deviceOpState.refresh) }}
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <el-table
+            v-if="deviceOpTaskRows.length"
+            :data="deviceOpTaskRows"
+            size="small"
+            class="device-op-table"
+          >
+            <el-table-column prop="id" label="ID" min-width="160" />
+            <el-table-column prop="room" :label="t('pages.licenses.detail.licenseInfo.deviceOps.room')" min-width="160" />
+            <el-table-column prop="state" :label="t('pages.licenses.detail.licenseInfo.deviceOps.state')" width="120" />
+            <el-table-column prop="accounts" :label="t('pages.licenses.detail.licenseInfo.deviceOps.accountCount')" width="100" />
+          </el-table>
+          <pre v-else-if="deviceOpState.refresh.data" class="device-op-json">{{ deviceOpPretty(deviceOpState.refresh.data) }}</pre>
+        </div>
+
+        <div v-if="deviceOpState?.backup" class="device-op-block">
+          <h4>{{ t('pages.licenses.detail.licenseInfo.deviceOps.backupTitle') }}</h4>
+          <el-descriptions :column="3" border size="small">
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.state')">
+              {{ deviceOpStatusLabel(deviceOpState.backup.status) }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.finishedAt')">
+              {{ formatDateTime(deviceOpState.backup.finished_at || '') }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.bytes')">
+              {{ formatBytes(deviceOpState.backup.bytes) }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accounts')">
+              {{ deviceOpCountText(deviceOpState.backup, 'accounts') }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxies')">
+              {{ deviceOpCountText(deviceOpState.backup, 'proxies') }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.groups')">
+              {{ deviceOpCountText(deviceOpState.backup, 'groups') }}
+            </el-descriptions-item>
+            <el-descriptions-item
+              :label="t('pages.licenses.detail.licenseInfo.deviceOps.file')"
+              :span="3"
+            >
+              {{ deviceOpState.backup.file || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item
+              v-if="deviceOpState.backup.error"
+              :label="t('pages.licenses.detail.licenseInfo.deviceOps.error')"
+              :span="3"
+            >
+              {{ deviceOpState.backup.error }}
+            </el-descriptions-item>
+          </el-descriptions>
+        </div>
+
+        <el-empty
+          v-if="!deviceOpState?.refresh && !deviceOpState?.backup"
+          :description="t('pages.licenses.detail.licenseInfo.deviceOps.noData')"
+        />
+      </div>
+      <template #footer>
+        <el-button @click="refreshDeviceOpState">
+          {{ t('pages.licenses.detail.licenseInfo.deviceOps.reload') }}
+        </el-button>
+        <el-button type="primary" @click="deviceOpVisible = false">
+          {{ t('pages.licenses.detail.licenseInfo.deviceOps.close') }}
+        </el-button>
+      </template>
+    </el-dialog>
+    <el-dialog
       v-model="addLicenseVisible"
       class="license-add-dialog"
       :title="t('pages.licenses.detail.licenseModal.title')"
@@ -150,6 +254,23 @@
         <!-- 下载按钮 -->
         <div class="download-section">
           <el-button
+            class="device-op-btn"
+            :loading="isDeviceOpLoading(device.id, 'refresh')"
+            @click="handleDeviceOp(device, 'refresh')"
+          >
+            {{ t('pages.licenses.detail.licenseInfo.deviceOps.refresh') }}
+          </el-button>
+          <el-button
+            class="device-op-btn"
+            :loading="isDeviceOpLoading(device.id, 'backup')"
+            @click="handleDeviceOp(device, 'backup')"
+          >
+            {{ t('pages.licenses.detail.licenseInfo.deviceOps.backup') }}
+          </el-button>
+          <el-button class="device-op-btn" @click="openDeviceOpState(device)">
+            {{ t('pages.licenses.detail.licenseInfo.deviceOps.viewResult') }}
+          </el-button>
+          <el-button
             class="download-license-btn"
             type="primary"
             :loading="isDownloading(device.id)"
@@ -195,8 +316,23 @@
 import { ref, onMounted, watch, reactive, computed, nextTick } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type MessageBoxInputData } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import type { AuthorizationCode, LicenseDevice, LicenseDeviceCreateRequest } from '@/api/license'
-import { getLicenseDevices, getLicenseDeviceDetail, createLicenseDevice, downloadLicenseFile, revokeLicense, deleteLicenseDevice } from '@/api/license'
+import type {
+  AuthorizationCode,
+  DeviceOpAction,
+  DeviceOpState,
+  LicenseDevice,
+  LicenseDeviceCreateRequest
+} from '@/api/license'
+import {
+  createDeviceOp,
+  getDeviceOpState,
+  getLicenseDevices,
+  getLicenseDeviceDetail,
+  createLicenseDevice,
+  downloadLicenseFile,
+  revokeLicense,
+  deleteLicenseDevice
+} from '@/api/license'
 import { formatDate } from '@/utils/date'
 
 interface Props {
@@ -223,6 +359,13 @@ const addForm = reactive({
 const downloadingMap = reactive<Record<string, boolean>>({})
 const revokingMap = reactive<Record<string, boolean>>({})
 const deletingMap = reactive<Record<string, boolean>>({})
+
+// 设备运维：待办在服务端内存，结果在平台侧目录；页面只读，不等待。
+const deviceOpVisible = ref(false)
+const deviceOpLoading = ref(false)
+const deviceOpLicense = ref<LicenseDevice | null>(null)
+const deviceOpState = ref<DeviceOpState | null>(null)
+const deviceOpLoadingMap = reactive<Record<string, DeviceOpAction | ''>>({})
 
 const authorizationCodeId = computed(() => props.licenseData?.id || '')
 const authorizationCodeValue = computed(() => props.licenseData?.code || '--')
@@ -371,6 +514,133 @@ const isRevoking = (licenseId: string) => {
 
 const isDeleting = (licenseId: string) => {
   return Boolean(licenseId && deletingMap[licenseId])
+}
+
+const isDeviceOpLoading = (licenseId: string, action: DeviceOpAction) => {
+  return Boolean(licenseId && deviceOpLoadingMap[licenseId] === action)
+}
+
+const deviceOpTaskRows = computed(() => {
+  const tasks = deviceOpState.value?.refresh?.data?.tasks
+  if (!Array.isArray(tasks)) return []
+  return tasks.map((task: any) => ({
+    id: task?.id ?? task?.task_id ?? '-',
+    room: task?.room ?? task?.room_title ?? task?.web_rid ?? '-',
+    state: task?.state ?? task?.status ?? '-',
+    accounts: task?.accounts ?? task?.account_count ?? '-'
+  }))
+})
+
+const deviceOpPendingTitle = computed(() => {
+  const pending = deviceOpState.value?.pending
+  if (!pending) return ''
+  return t('pages.licenses.detail.licenseInfo.deviceOps.pendingTitle', {
+    action: t(`pages.licenses.detail.licenseInfo.deviceOps.actions.${pending.action}`),
+    status: t(`pages.licenses.detail.licenseInfo.deviceOps.status.${pending.status}`)
+  })
+})
+
+const deviceOpStatusLabel = (status: string) => {
+  const key = `pages.licenses.detail.licenseInfo.deviceOps.status.${status}`
+  const label = t(key)
+  return label === key ? status : label
+}
+
+const deviceOpCountText = (snapshot: { counts?: Record<string, number> }, key: string) => {
+  const value = snapshot.counts?.[key]
+  return typeof value === 'number' ? String(value) : '-'
+}
+
+const deviceOpAccountsText = (snapshot: { data?: Record<string, any> }) => {
+  const accounts = snapshot.data?.accounts
+  if (!accounts) return '-'
+  const total = accounts.total ?? accounts.count
+  const usable = accounts.usable ?? accounts.available
+  if (total === undefined && usable === undefined) return '-'
+  return `${total ?? '-'} / ${usable ?? '-'}`
+}
+
+const deviceOpProxiesText = (snapshot: { data?: Record<string, any> }) => {
+  const proxies = snapshot.data?.proxies
+  if (!proxies) return '-'
+  const total = proxies.total ?? proxies.count
+  const alive = proxies.alive ?? proxies.usable
+  if (total === undefined && alive === undefined) return '-'
+  return `${total ?? '-'} / ${alive ?? '-'}`
+}
+
+const deviceOpLoadText = (snapshot: { data?: Record<string, any> }) => {
+  const load = snapshot.data?.load
+  if (!load) return '-'
+  const parts: string[] = []
+  const cpu = load.cpu ?? load.cpu_percent
+  const mem = load.mem ?? load.mem_percent
+  if (typeof cpu === 'number') parts.push(`CPU ${cpu <= 1 ? Math.round(cpu * 100) : Math.round(cpu)}%`)
+  if (typeof mem === 'number') parts.push(`MEM ${mem <= 1 ? Math.round(mem * 100) : Math.round(mem)}%`)
+  return parts.length ? parts.join(' / ') : '-'
+}
+
+const formatBytes = (bytes?: number) => {
+  if (!bytes || bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let value = bytes
+  let index = 0
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024
+    index++
+  }
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`
+}
+
+const deviceOpPretty = (value: unknown) => {
+  try {
+    return JSON.stringify(value, null, 2)
+  } catch {
+    return String(value)
+  }
+}
+
+const refreshDeviceOpState = async () => {
+  if (!deviceOpLicense.value?.id) return
+  deviceOpLoading.value = true
+  try {
+    const response = await getDeviceOpState(deviceOpLicense.value.id)
+    deviceOpState.value = response.data || null
+  } catch (error: any) {
+    ElMessage.error(
+      error?.backendMessage ||
+        error?.message ||
+        t('pages.licenses.detail.licenseInfo.deviceOps.loadError')
+    )
+  } finally {
+    deviceOpLoading.value = false
+  }
+}
+
+const openDeviceOpState = async (device: LicenseDevice) => {
+  deviceOpLicense.value = device
+  deviceOpVisible.value = true
+  await refreshDeviceOpState()
+}
+
+const handleDeviceOp = async (device: LicenseDevice, action: DeviceOpAction) => {
+  if (!device?.id || deviceOpLoadingMap[device.id]) return
+  deviceOpLoadingMap[device.id] = action
+  try {
+    const response = await createDeviceOp(device.id, action)
+    deviceOpLicense.value = device
+    deviceOpState.value = response.data?.state || null
+    deviceOpVisible.value = true
+    ElMessage.success(t('pages.licenses.detail.licenseInfo.deviceOps.submitted'))
+  } catch (error: any) {
+    ElMessage.error(
+      error?.backendMessage ||
+        error?.message ||
+        t('pages.licenses.detail.licenseInfo.deviceOps.triggerError')
+    )
+  } finally {
+    deviceOpLoadingMap[device.id] = ''
+  }
 }
 
 const extractFilename = (contentDisposition?: string) => {
@@ -845,6 +1115,51 @@ const submitAddLicense = async () => {
 
 .delete-license-btn {
   min-width: 148px;
+}
+
+.device-op-btn {
+  min-width: 132px;
+  border: 1px solid rgba(71, 99, 255, 0.35);
+  color: #4763ff;
+  background: transparent;
+  border-radius: 0;
+
+  &:hover:not(.is-disabled) {
+    background: rgba(71, 99, 255, 0.08);
+    border-color: #4763ff;
+    color: #4763ff;
+  }
+}
+
+.device-op-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.device-op-block {
+  h4 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--app-text-primary);
+  }
+}
+
+.device-op-table {
+  margin-top: 12px;
+}
+
+.device-op-json {
+  margin: 12px 0 0;
+  padding: 12px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--app-text-primary);
+  background: rgba(136, 165, 209, 0.12);
+  border-radius: 0;
 }
 
 .empty-state {

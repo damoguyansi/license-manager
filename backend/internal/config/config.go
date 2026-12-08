@@ -8,12 +8,13 @@ import (
 )
 
 type Config struct {
-	Server   ServerConfig   `mapstructure:"server"`
-	Database DatabaseConfig `mapstructure:"database"`
-	Auth     AuthConfig     `mapstructure:"auth"`
-	Log      LogConfig      `mapstructure:"log"`
-	I18n     I18nConfig     `mapstructure:"i18n"`
-	License  LicenseConfig  `mapstructure:"license"`
+	Server    ServerConfig    `mapstructure:"server"`
+	Database  DatabaseConfig  `mapstructure:"database"`
+	Auth      AuthConfig      `mapstructure:"auth"`
+	Log       LogConfig       `mapstructure:"log"`
+	I18n      I18nConfig      `mapstructure:"i18n"`
+	License   LicenseConfig   `mapstructure:"license"`
+	DeviceOps DeviceOpsConfig `mapstructure:"device_ops"`
 }
 
 type ServerConfig struct {
@@ -73,6 +74,13 @@ type LicenseConfig struct {
 	HeartbeatTimeout int `mapstructure:"heartbeat_timeout"` // 心跳超时时间(秒)
 	OfflineTimeout   int `mapstructure:"offline_timeout"`   // 离线超时时间(分钟)
 	ExpiringDays     int `mapstructure:"expiring_days"`     // 即将过期天数
+}
+
+// DeviceOpsConfig 设备运维结果目录（按 license ID 分目录，零新增表）。
+type DeviceOpsConfig struct {
+	Dir        string `mapstructure:"dir"`         // 结果根目录，容器内默认 /app/data/device-ops
+	TTLMinutes int    `mapstructure:"ttl_minutes"` // 待办超时时间(分钟)
+	Retention  int    `mapstructure:"retention"`   // 每类结果保留条数
 }
 
 type RSAConfig struct {
@@ -163,6 +171,10 @@ func setDefaults() {
 	viper.SetDefault("license.offline_timeout", 1440)
 	viper.SetDefault("license.expiring_days", 30)
 
+	// Device ops defaults
+	viper.SetDefault("device_ops.dir", "./data/device-ops")
+	viper.SetDefault("device_ops.ttl_minutes", 30)
+	viper.SetDefault("device_ops.retention", 20)
 }
 
 func GetConfig() *Config {

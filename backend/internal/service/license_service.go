@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"license-manager/internal/config"
+	"license-manager/internal/deviceops"
 	"license-manager/internal/models"
 	"license-manager/internal/repository"
 	pkgcontext "license-manager/pkg/context"
@@ -27,14 +28,16 @@ type licenseService struct {
 	db            *gorm.DB
 	logger        *logrus.Logger
 	rsaPrivateKey *utils.RSAPrivateKey // RSA私钥（缓存）
+	deviceOps     *deviceops.Store     // 设备运维待办（内存）+ 结果目录
 }
 
 // NewLicenseService 创建许可证服务实例
-func NewLicenseService(licenseRepo repository.LicenseRepository, db *gorm.DB, logger *logrus.Logger) LicenseService {
+func NewLicenseService(licenseRepo repository.LicenseRepository, db *gorm.DB, logger *logrus.Logger, deviceOps *deviceops.Store) LicenseService {
 	return &licenseService{
 		licenseRepo: licenseRepo,
 		db:          db,
 		logger:      logger,
+		deviceOps:   deviceOps,
 	}
 }
 
@@ -598,11 +601,18 @@ func (s *licenseService) Heartbeat(ctx context.Context, req *models.HeartbeatReq
 		return nil, i18n.NewI18nError("900004", lang, err.Error())
 	}
 
+	// 授权成功后再领取待办：旧客户端忽略该字段；指令本身不影响授权结果。
+	var deviceOp *models.DeviceOp
+	if license.Status == "active" && s.deviceOps != nil {
+		deviceOp = s.deviceOps.Claim(license.ID)
+	}
+
 	response := &models.HeartbeatResponse{
 		Status:            license.Status,
 		ConfigUpdated:     configUpdated,
 		LicenseFile:       licenseFile,
 		HeartbeatInterval: 300,
+		DeviceOp:          deviceOp,
 	}
 
 	return response, nil

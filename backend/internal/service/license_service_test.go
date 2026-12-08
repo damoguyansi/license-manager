@@ -42,7 +42,7 @@ func (r *deleteLicenseRepositoryStub) GetAuthorizationCodeByCode(context.Context
 	return nil, nil
 }
 func (r *deleteLicenseRepositoryStub) GetLicenseByKey(context.Context, string) (*models.License, error) {
-	return nil, nil
+	return r.license, r.getErr
 }
 func (r *deleteLicenseRepositoryStub) GetActiveLicenseCount(context.Context, string) (int64, error) {
 	return 0, nil
