@@ -45,8 +45,11 @@ def wait_health():
         try:
             with urllib.request.urlopen(BASE_URL + "/api/v1/login", timeout=3):
                 return
-        except urllib.error.HTTPError:
-            return
+        except urllib.error.HTTPError as exc:
+            # 404/405 表示后端已可达；502/503 等继续等
+            if exc.code in (404, 405):
+                return
+            time.sleep(2)
         except Exception:
             time.sleep(2)
     raise SystemExit("stack did not become ready in time")
