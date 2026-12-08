@@ -33,7 +33,22 @@ jobs:
 
       - name: Device ops smoke test
         # backend 容器以 root 写 ./data（目录 0700），CI 用 sudo 读取结果文件
-        run: sudo -E python3 scripts/smoke_device_ops.py
+        run: |
+          OUT=$(sudo -E python3 scripts/smoke_device_ops.py)
+          echo "$OUT"
+          LICENSE_ID=$(printf '%s\n' "$OUT" | awk -F': ' '/^license_id:/ {print $2}')
+          test -n "$LICENSE_ID"
+          echo "LICENSE_ID=$LICENSE_ID" >> "$GITHUB_ENV"
+
+      - name: Restart stack keeping volumes
+        run: |
+          docker compose -f docker-compose.fork.yml down
+          BACKEND_IMAGE=license-manager-backend:test \
+          FRONTEND_IMAGE=license-manager-frontend:test \
+          docker compose -f docker-compose.fork.yml up -d --no-build
+
+      - name: Persistence check after restart
+        run: sudo -E python3 scripts/check_device_ops_persist.py "$LICENSE_ID"
 
       - name: Debug device ops path on failure
         if: failure()
