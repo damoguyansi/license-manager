@@ -179,7 +179,7 @@ def main():
         assert_ok(request("POST", "/api/v1/device-ops/result", result), f"post {action} result")
 
         state = assert_ok(
-            request("GET", f"/api/v1/licenses/{license_id}/device-ops", token),
+            request("GET", f"/api/v1/licenses/{license_id}/device-ops", token=token),
             f"state {action}",
         )
         if state.get("pending"):
