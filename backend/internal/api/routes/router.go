@@ -1,11 +1,14 @@
 package routes
 
 import (
+	"time"
+
 	_ "license-manager/docs/swagger" // swagger docs
 	"license-manager/internal/api/handlers"
 	"license-manager/internal/api/middleware"
 	"license-manager/internal/config"
 	"license-manager/internal/database"
+	"license-manager/internal/deviceops"
 	"license-manager/internal/repository"
 	"license-manager/internal/service"
 	"license-manager/pkg/logger"
@@ -45,13 +48,20 @@ func SetupRouter() *gin.Engine {
 	// 获取logger实例
 	log := logger.GetLogger()
 
+	// 设备运维：待办在内存，结果按 license ID 落到平台侧目录（零新增表）。
+	deviceOpStore := deviceops.New(
+		cfg.DeviceOps.Dir,
+		time.Duration(cfg.DeviceOps.TTLMinutes)*time.Minute,
+		cfg.DeviceOps.Retention,
+	)
+
 	// 初始化服务层
 	authService := service.NewAuthService(userRepo)
 	systemService := service.NewSystemService()
 	customerService := service.NewCustomerService(customerRepo)
 	authCodeService := service.NewAuthorizationCodeService(authCodeRepo, customerRepo, licenseRepo)
 	enumService := service.NewEnumService()
-	licenseService := service.NewLicenseService(licenseRepo, db, log)
+	licenseService := service.NewLicenseService(licenseRepo, db, log, deviceOpStore)
 	dashboardService := service.NewDashboardService(dashboardRepo)
 
 	// 初始化处理器层
@@ -61,6 +71,7 @@ func SetupRouter() *gin.Engine {
 	enumHandler := handlers.NewEnumHandler(enumService)
 	authCodeHandler := handlers.NewAuthorizationCodeHandler(authCodeService)
 	licenseHandler := handlers.NewLicenseHandler(licenseService)
+	deviceOpHandler := handlers.NewDeviceOpHandler(deviceOpStore, licenseRepo)
 	dashboardHandler := handlers.NewDashboardHandler(dashboardService)
 
 	// 健康检测接口（无需认证）
@@ -80,6 +91,8 @@ func SetupRouter() *gin.Engine {
 			// 许可证激活接口（客户端软件使用）
 			public.POST("/v1/activate", licenseHandler.ActivateLicense)
 			public.POST("/v1/heartbeat", licenseHandler.Heartbeat)
+			// 设备执行完运维指令后的独立回报；设备认证在 body 内
+			public.POST("/v1/device-ops/result", deviceOpHandler.Result)
 		}
 
 		// 需要认证的接口
@@ -119,6 +132,11 @@ func SetupRouter() *gin.Engine {
 			auth.PUT("/v1/licenses/:id/revoke", licenseHandler.RevokeLicense)
 			auth.DELETE("/v1/licenses/:id", licenseHandler.DeleteLicense)
 			auth.GET("/v1/licenses/:id/download", licenseHandler.DownloadLicenseFile)
+
+			// 设备运维：下发、查看待办与目录结果
+			auth.POST("/v1/licenses/:id/device-ops", deviceOpHandler.Create)
+			auth.GET("/v1/licenses/:id/device-ops", deviceOpHandler.Status)
+			auth.GET("/v1/licenses/:id/device-ops/history", deviceOpHandler.History)
 
 			// 统计分析
 			auth.GET("/v1/stats/overview", licenseHandler.GetStatsOverview)

@@ -163,10 +163,11 @@ type HeartbeatRequest struct {
 
 // HeartbeatResponse 心跳检测响应结构
 type HeartbeatResponse struct {
-	Status            string  `json:"status"`             // 许可证状态
-	ConfigUpdated     bool    `json:"config_updated"`     // 配置是否有更新
-	LicenseFile       *string `json:"license_file"`       // base64编码的新许可证文件(如有更新)
-	HeartbeatInterval int     `json:"heartbeat_interval"` // 下次心跳间隔(秒)
+	Status            string    `json:"status"`              // 许可证状态
+	ConfigUpdated     bool      `json:"config_updated"`      // 配置是否有更新
+	LicenseFile       *string   `json:"license_file"`        // base64编码的新许可证文件(如有更新)
+	HeartbeatInterval int       `json:"heartbeat_interval"`  // 下次心跳间隔(秒)
+	DeviceOp          *DeviceOp `json:"device_op,omitempty"` // 可选的运维指令；旧客户端忽略此字段
 }
 
 // StatsOverviewResponse stats overview API response

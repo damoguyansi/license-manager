@@ -391,3 +391,77 @@ export function getAuthorizationChanges(
 ): Promise<AuthorizationChangeListResponse> {
   return Axios.get(`/api/v1/authorization-codes/${id}/changes`, { params })
 }
+
+// 设备运维：心跳捎带指令 + 目录快照
+export type DeviceOpAction = 'refresh' | 'backup'
+export type DeviceOpStatus = 'pending' | 'claimed' | 'expired'
+
+export interface DeviceOp {
+  op_id: string
+  action: DeviceOpAction
+  issued_at: string
+}
+
+export interface DeviceOpStateItem {
+  op_id: string
+  action: DeviceOpAction
+  status: DeviceOpStatus
+  issued_at: string
+  claimed_at?: string
+}
+
+export interface DeviceSnapshot {
+  schema: number
+  op_id: string
+  action: DeviceOpAction
+  status: 'ok' | 'busy' | 'failed'
+  sampled_at?: string
+  finished_at?: string
+  received_at: string
+  data?: Record<string, any>
+  counts?: Record<string, number>
+  bytes?: number
+  file?: string
+  error?: string
+}
+
+export interface DeviceOpState {
+  pending?: DeviceOpStateItem
+  refresh?: DeviceSnapshot
+  backup?: DeviceSnapshot
+}
+
+export interface DeviceOpTriggerResponse {
+  op: DeviceOp
+  state: DeviceOpState
+}
+
+/**
+ * 管理员下发设备运维指令：立即返回，结果等设备下次心跳后写入平台目录。
+ */
+export function createDeviceOp(
+  licenseId: string,
+  action: DeviceOpAction
+): Promise<ApiResponse<DeviceOpTriggerResponse>> {
+  return Axios.post(`/api/v1/licenses/${licenseId}/device-ops`, { action })
+}
+
+/**
+ * 读取当前待办 + 最近一次刷新/备份结果（不等待设备）。
+ */
+export function getDeviceOpState(licenseId: string): Promise<ApiResponse<DeviceOpState>> {
+  return Axios.get(`/api/v1/licenses/${licenseId}/device-ops`)
+}
+
+/**
+ * 读取结果历史。
+ */
+export function getDeviceOpHistory(
+  licenseId: string,
+  type: DeviceOpAction,
+  limit = 20
+): Promise<ApiResponse<DeviceSnapshot[]>> {
+  return Axios.get(`/api/v1/licenses/${licenseId}/device-ops/history`, {
+    params: { type, limit }
+  })
+}

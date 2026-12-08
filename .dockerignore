@@ -1,0 +1,10 @@
+.git
+.gitignore
+frontend/node_modules
+frontend/dist
+frontend/test
+data
+logs
+tools
+*.log
+.DS_Store

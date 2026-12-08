@@ -47,3 +47,8 @@ license:
   heartbeat_timeout: 300 # 心跳超时时间(秒) - 5分钟内为在线
   offline_timeout: 1440 # 离线超时时间(分钟) - 24小时后为异常
   expiring_days: 30 # 即将过期天数 - 30天内到期算即将过期
+
+device_ops:
+  dir: "/app/data/device-ops"
+  ttl_minutes: 30
+  retention: 20

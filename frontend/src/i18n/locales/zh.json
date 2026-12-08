@@ -100,8 +100,12 @@
     "noCustomer": "未关联客户",
     "noRecentAuthorizations": "暂无最近授权",
     "noRecentActivations": "暂无最近激活",
-    "recentAuthorizations": { "title": "最近授权" },
-    "recentActivations": { "title": "最近激活" },
+    "recentAuthorizations": {
+      "title": "最近授权"
+    },
+    "recentActivations": {
+      "title": "最近激活"
+    },
     "columns": {
       "customerName": "客户名称",
       "description": "描述",
@@ -463,6 +467,46 @@
             "downloadSuccess": "许可证文件已开始下载",
             "downloadError": "下载许可证文件失败",
             "missingLicense": "未找到许可证信息"
+          },
+          "deviceOps": {
+            "refresh": "刷新实况",
+            "backup": "创建本机备份",
+            "viewResult": "查看最近结果",
+            "dialogTitle": "设备实况与备份",
+            "submitted": "已下发，等待设备下次心跳",
+            "pendingTitle": "当前待办：{action}（{status}）",
+            "refreshTitle": "最近刷新快照",
+            "backupTitle": "最近备份",
+            "status": {
+              "pending": "等待设备领取",
+              "claimed": "等待设备回报",
+              "expired": "结果未知",
+              "ok": "完成",
+              "busy": "设备忙",
+              "failed": "执行失败"
+            },
+            "actions": {
+              "refresh": "刷新实况",
+              "backup": "创建本机备份"
+            },
+            "sampledAt": "采样时间",
+            "receivedAt": "平台收到时间",
+            "finishedAt": "完成时间",
+            "accounts": "账号",
+            "proxies": "代理",
+            "groups": "分组",
+            "load": "运行负载",
+            "bytes": "大小",
+            "file": "文件",
+            "error": "错误",
+            "noData": "暂无数据",
+            "reload": "刷新本页数据",
+            "close": "关闭",
+            "room": "房间",
+            "state": "状态",
+            "accountCount": "账号数",
+            "loadError": "获取设备运维状态失败",
+            "triggerError": "下发设备运维指令失败"
           }
         },
         "licenseModal": {
@@ -498,10 +542,10 @@
         "actions": {
           "copyCode": "复制授权码",
           "updateLicense": "变更授权",
-      "changeValidity": "变更授权期限",
-      "revokeLicense": "撤销许可证",
-      "deleteLicense": "删除许可证",
-      "downloadCertificate": "授权文件下载",
+          "changeValidity": "变更授权期限",
+          "revokeLicense": "撤销许可证",
+          "deleteLicense": "删除许可证",
+          "downloadCertificate": "授权文件下载",
           "backToList": "返回授权列表"
         },
         "updateDialog": {
@@ -554,14 +598,14 @@
           "revokeReasonPlaceholder": "请输入撤销原因",
           "revokeReasonRequired": "请填写撤销原因",
           "revokeReasonMax": "撤销原因不能超过500个字符",
-      "revokeSuccess": "许可证已成功撤销",
-      "revokeError": "撤销许可证失败，请稍后重试",
-      "deleteLicenseTitle": "删除许可证",
-      "deleteLicenseConfirm": "确定要永久删除这张已撤销的许可证吗？删除后可重新绑定该设备，此操作不可恢复。",
-      "deleteLicenseConfirmButton": "确定删除",
-      "deleteLicenseSuccess": "许可证已删除",
-      "deleteLicenseError": "删除许可证失败，请稍后重试",
-      "loadError": "加载授权详情失败",
+          "revokeSuccess": "许可证已成功撤销",
+          "revokeError": "撤销许可证失败，请稍后重试",
+          "deleteLicenseTitle": "删除许可证",
+          "deleteLicenseConfirm": "确定要永久删除这张已撤销的许可证吗？删除后可重新绑定该设备，此操作不可恢复。",
+          "deleteLicenseConfirmButton": "确定删除",
+          "deleteLicenseSuccess": "许可证已删除",
+          "deleteLicenseError": "删除许可证失败，请稍后重试",
+          "loadError": "加载授权详情失败",
           "missingId": "缺少授权ID"
         }
       },
