@@ -67,7 +67,7 @@ func (s *authorizationCodeService) CreateAuthorizationCode(ctx context.Context, 
 		}
 
 		if customer.Status == "disabled" {
-			return nil, i18n.NewI18nError("200007", lang) // 客户已停用，无法创建授权
+			return nil, i18n.NewI18nError("200009", lang) // 客户已停用，无法创建授权
 		}
 	}
 
