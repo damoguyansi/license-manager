@@ -37,6 +37,10 @@
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">
               {{ deviceOpLoadText(latestSnapshot) }}
             </el-descriptions-item>
+            <el-descriptions-item v-for="field in hardwareFields(latestSnapshot.data?.hardware)"
+              :key="field.key" :label="t('pages.licenses.detail.licenseInfo.deviceOps.' + field.key)">
+              {{ field.value }}
+            </el-descriptions-item>
             <el-descriptions-item v-for="field in snapshotFields" :key="field.key"
               :label="t('pages.licenses.detail.licenseInfo.deviceOps.' + field.key)">
               {{ field.value }}
@@ -263,6 +267,10 @@
           <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">{{ deviceOpLoadText({ data: device.usage_data }) }}</el-descriptions-item>
           <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accountRatio')">{{ deviceOpAccountsText({ data: device.usage_data }) }}</el-descriptions-item>
           <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxyRatio')">{{ deviceOpProxiesText({ data: device.usage_data }) }}</el-descriptions-item>
+          <el-descriptions-item v-for="field in hardwareFields(device.usage_data.hardware)"
+            :key="field.key" :label="t('pages.licenses.detail.licenseInfo.deviceOps.' + field.key)">
+            {{ field.value }}
+          </el-descriptions-item>
         </el-descriptions>
         <div class="download-section">
           <el-button
@@ -534,6 +542,24 @@ const isDeleting = (licenseId: string) => {
 
 const isDeviceOpLoading = (licenseId: string, action: DeviceOpAction) => {
   return Boolean(licenseId && deviceOpLoadingMap[licenseId] === action)
+}
+
+const hardwareFields = (hardware?: {
+  cpu_model?: unknown
+  physical_cores?: unknown
+  logical_threads?: unknown
+  total_memory_bytes?: unknown
+} | null) => {
+  const positiveNumber = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
+  const model = hardware?.cpu_model
+  const bytes = positiveNumber(hardware?.total_memory_bytes)
+  return [
+    { key: 'cpuModel', value: typeof model === 'string' && model.trim() ? model.trim() : '—' },
+    { key: 'physicalCores', value: positiveNumber(hardware?.physical_cores) ?? '—' },
+    { key: 'logicalThreads', value: positiveNumber(hardware?.logical_threads) ?? '—' },
+    { key: 'totalMemory', value: bytes ? `${(bytes / 1024 ** 3).toFixed(1)} GiB` : '—' }
+  ]
 }
 
 const snapshotFields = computed(() => {

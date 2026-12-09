@@ -469,6 +469,10 @@
             "missingLicense": "未找到许可证信息"
           },
           "deviceOps": {
+            "cpuModel": "CPU 型号",
+            "physicalCores": "物理核心数",
+            "logicalThreads": "逻辑线程数",
+            "totalMemory": "总内存",
             "refresh": "刷新实况",
             "backup": "创建本机备份",
             "viewResult": "查看最近结果",

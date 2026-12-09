@@ -469,6 +469,10 @@
             "missingLicense": "ライセンス情報が見つかりません"
           },
           "deviceOps": {
+            "cpuModel": "CPU モデル",
+            "physicalCores": "物理コア数",
+            "logicalThreads": "論理スレッド数",
+            "totalMemory": "総メモリ",
             "refresh": "状態を更新",
             "backup": "ローカルバックアップを作成",
             "viewResult": "最新結果を表示",

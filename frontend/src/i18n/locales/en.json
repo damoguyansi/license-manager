@@ -469,6 +469,10 @@
             "missingLicense": "License information not found"
           },
           "deviceOps": {
+            "cpuModel": "CPU model",
+            "physicalCores": "Physical cores",
+            "logicalThreads": "Logical threads",
+            "totalMemory": "Total memory",
             "refresh": "Refresh Snapshot",
             "backup": "Create Local Backup",
             "viewResult": "View Latest Result",

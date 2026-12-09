@@ -122,6 +122,12 @@ def main():
         "list licenses",
     )
     license_id = licenses["list"][0]["id"]
+    hardware = {
+        "cpu_model": "Smoke test CPU",
+        "physical_cores": 8,
+        "logical_threads": 16,
+        "total_memory_bytes": 32 * 1024**3,
+    }
 
     def run_op(action, payload):
         queued = assert_ok(
@@ -149,6 +155,7 @@ def main():
                     "license_key": license_key,
                     "hardware_fingerprint": FINGERPRINT,
                     "software_version": "1.0.17",
+                    "usage_data": {"sampled_at": "2026-12-08T22:29:58+08:00", "hardware": hardware},
                 },
             ),
             f"heartbeat {action}",
@@ -167,6 +174,7 @@ def main():
         if action == "refresh":
             result["sampled_at"] = "2026-12-08T22:29:58+08:00"
             result["data"] = {
+                "hardware": hardware,
                 "load": {"cpu": 0.12, "mem": 0.34},
                 "accounts": {"total": 10, "usable": 9},
                 "proxies": {"total": 3, "alive": 3},
@@ -197,6 +205,15 @@ def main():
     refresh = run_op("refresh", None)
     if refresh["data"]["accounts"]["total"] != 10:
         raise SystemExit(f"refresh data not persisted: {refresh}")
+    if refresh["data"].get("hardware") != hardware:
+        raise SystemExit("refresh hardware data not persisted")
+
+    devices = assert_ok(
+        request("GET", "/api/v1/licenses?authorization_code_id=" + auth_code["id"], token=token),
+        "list licenses after heartbeat",
+    )
+    if devices["list"][0].get("usage_data", {}).get("hardware") != hardware:
+        raise SystemExit("heartbeat hardware data not returned by the license list")
 
     backup = run_op("backup", None)
     if backup["counts"]["accounts"] != 10 or backup["bytes"] != 4096:

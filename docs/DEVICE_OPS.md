@@ -104,6 +104,10 @@ Content-Type: application/json
 - `hardware_fingerprint` 必须与许可证绑定值一致；已撤销的许可证不写结果。
 - 成功只回时间/条数/大小；失败回一个短错误码，后台显示「失败」。
 
+### 心跳上报硬件摘要
+
+Windows 客户端在现有 `usage_data.hardware` 中上报 `cpu_model`（字符串）、`physical_cores`、`logical_threads` 和 `total_memory_bytes`。手动刷新结果共用相同字段。缺少或无法采集的值在「设备实况」显示为 `—`。该摘要仅用于展示，与授权绑定指纹独立。
+
 ### 心跳响应新增字段
 
 ```json
