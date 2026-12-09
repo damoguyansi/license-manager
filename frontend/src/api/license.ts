@@ -238,7 +238,8 @@ export interface LicenseDevice {
   activation_ip?: string
   last_online_ip?: string
   activated_at?: string
-  last_heartbeat?: string,
+  usage_data?: Record<string, any>
+  last_heartbeat?: string
   device_info?: {
     machine_code?: string    // 机器序列号
     mac_address?: string     // MAC地址

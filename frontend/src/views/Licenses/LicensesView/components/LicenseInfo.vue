@@ -16,26 +16,26 @@
           show-icon
         />
 
-        <div v-if="deviceOpState?.refresh" class="device-op-block">
+        <div v-if="latestSnapshot" class="device-op-block">
           <h4>{{ t('pages.licenses.detail.licenseInfo.deviceOps.refreshTitle') }}</h4>
           <el-descriptions :column="3" border size="small">
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.state')">
-              {{ deviceOpStatusLabel(deviceOpState.refresh.status) }}
+              {{ deviceOpStatusLabel(latestSnapshot.status) }}
             </el-descriptions-item>
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.sampledAt')">
-              {{ formatDateTime(deviceOpState.refresh.sampled_at || '') }}
+              {{ formatDateTime(latestSnapshot.sampled_at || '') }}
             </el-descriptions-item>
-            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.receivedAt')">
-              {{ formatDateTime(deviceOpState.refresh.received_at) }}
+            <el-descriptions-item v-if="latestSnapshot.received_at" :label="t('pages.licenses.detail.licenseInfo.deviceOps.receivedAt')">
+              {{ formatDateTime(latestSnapshot.received_at) }}
             </el-descriptions-item>
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accounts')">
-              {{ deviceOpAccountsText(deviceOpState.refresh) }}
+              {{ deviceOpAccountsText(latestSnapshot) }}
             </el-descriptions-item>
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxies')">
-              {{ deviceOpProxiesText(deviceOpState.refresh) }}
+              {{ deviceOpProxiesText(latestSnapshot) }}
             </el-descriptions-item>
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">
-              {{ deviceOpLoadText(deviceOpState.refresh) }}
+              {{ deviceOpLoadText(latestSnapshot) }}
             </el-descriptions-item>
           </el-descriptions>
 
@@ -50,7 +50,7 @@
             <el-table-column prop="state" :label="t('pages.licenses.detail.licenseInfo.deviceOps.state')" width="120" />
             <el-table-column prop="accounts" :label="t('pages.licenses.detail.licenseInfo.deviceOps.accountCount')" width="100" />
           </el-table>
-          <pre v-else-if="deviceOpState.refresh.data" class="device-op-json">{{ deviceOpPretty(deviceOpState.refresh.data) }}</pre>
+          <pre v-else-if="latestSnapshot.data" class="device-op-json">{{ deviceOpPretty(latestSnapshot.data) }}</pre>
         </div>
 
         <div v-if="deviceOpState?.backup" class="device-op-block">
@@ -91,12 +91,12 @@
         </div>
 
         <el-empty
-          v-if="!deviceOpState?.refresh && !deviceOpState?.backup"
+          v-if="!latestSnapshot && !deviceOpState?.backup"
           :description="t('pages.licenses.detail.licenseInfo.deviceOps.noData')"
         />
       </div>
       <template #footer>
-        <el-button @click="refreshDeviceOpState">
+        <el-button @click="refreshDeviceOpState()">
           {{ t('pages.licenses.detail.licenseInfo.deviceOps.reload') }}
         </el-button>
         <el-button type="primary" @click="deviceOpVisible = false">
@@ -251,10 +251,16 @@
           </div>
         </div>
 
-        <!-- 下载按钮 -->
+        <el-descriptions v-if="device.usage_data?.sampled_at" :column="2" size="small" border>
+          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.sampledAt')">{{ formatDateTime(device.usage_data.sampled_at) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">{{ deviceOpLoadText({ data: device.usage_data }) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accounts')">{{ deviceOpAccountsText({ data: device.usage_data }) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxies')">{{ deviceOpProxiesText({ data: device.usage_data }) }}</el-descriptions-item>
+        </el-descriptions>
         <div class="download-section">
           <el-button
             class="device-op-btn"
+            v-if="!device.usage_data?.sampled_at"
             :loading="isDeviceOpLoading(device.id, 'refresh')"
             @click="handleDeviceOp(device, 'refresh')"
           >
@@ -365,6 +371,14 @@ const deviceOpVisible = ref(false)
 const deviceOpLoading = ref(false)
 const deviceOpLicense = ref<LicenseDevice | null>(null)
 const deviceOpState = ref<DeviceOpState | null>(null)
+const latestSnapshot = computed(() => {
+  const device = deviceOpLicense.value
+  const usage = device?.usage_data
+  if (usage?.sampled_at) {
+    return { data: usage, sampled_at: usage.sampled_at, received_at: '', status: 'ok' }
+  }
+  return deviceOpState.value?.refresh
+})
 const deviceOpLoadingMap = reactive<Record<string, DeviceOpAction | ''>>({})
 
 const authorizationCodeId = computed(() => props.licenseData?.id || '')
@@ -400,9 +414,12 @@ const addFormRules: FormRules = {
 }
 
 // 获取设备列表
+let deviceListSequence = 0
 const fetchDevices = async () => {
+  const sequence = ++deviceListSequence
   if (!authorizationCodeId.value) {
     devices.value = []
+    loading.value = false
     return
   }
 
@@ -414,35 +431,27 @@ const fetchDevices = async () => {
       page_size: 100
     })
 
+    if (sequence !== deviceListSequence) return
     if (response.data?.list && response.data.list.length > 0) {
-      // 检查第一个设备是否有 device_info，如果没有则需要获取详情
-      const needDetails = !response.data.list[0].device_info
-
-      if (needDetails) {
-        // 并发获取所有设备的详细信息
-        const detailPromises = response.data.list.map(device =>
-          getLicenseDeviceDetail(device.id)
-            .then(res => res.data)
-            .catch(err => {
-              console.error(`获取设备 ${device.id} 详情失败:`, err)
-              return device // 如果获取失败，使用原数据
-            })
-        )
-
-        const detailedDevices = await Promise.all(detailPromises)
-        devices.value = detailedDevices as LicenseDevice[]
-      } else {
-        devices.value = response.data.list
-      }
+      const detailed = await Promise.all(response.data.list.map(async device => {
+        try {
+          const detail = await getLicenseDeviceDetail(device.id)
+          return { ...device, ...detail.data } as LicenseDevice
+        } catch {
+          return device
+        }
+      }))
+      if (sequence === deviceListSequence) devices.value = detailed
     } else {
       devices.value = []
     }
   } catch (error) {
+    if (sequence !== deviceListSequence) return
     console.error('获取设备列表失败:', error)
     ElMessage.error(t('pages.licenses.detail.licenseInfo.messages.loadError'))
     devices.value = []
   } finally {
-    loading.value = false
+    if (sequence === deviceListSequence) loading.value = false
   }
 }
 
@@ -521,7 +530,7 @@ const isDeviceOpLoading = (licenseId: string, action: DeviceOpAction) => {
 }
 
 const deviceOpTaskRows = computed(() => {
-  const tasks = deviceOpState.value?.refresh?.data?.tasks
+  const tasks = latestSnapshot.value?.data?.tasks
   if (!Array.isArray(tasks)) return []
   return tasks.map((task: any) => ({
     id: task?.id ?? task?.task_id ?? '-',
@@ -575,8 +584,8 @@ const deviceOpLoadText = (snapshot: { data?: Record<string, any> }) => {
   const parts: string[] = []
   const cpu = load.cpu ?? load.cpu_percent
   const mem = load.mem ?? load.mem_percent
-  if (typeof cpu === 'number') parts.push(`CPU ${cpu <= 1 ? Math.round(cpu * 100) : Math.round(cpu)}%`)
-  if (typeof mem === 'number') parts.push(`MEM ${mem <= 1 ? Math.round(mem * 100) : Math.round(mem)}%`)
+  if (typeof cpu === 'number') parts.push(`CPU ${Math.round(cpu)}%`)
+  if (typeof mem === 'number') parts.push(`MEM ${Math.round(mem)}%`)
   return parts.length ? parts.join(' / ') : '-'
 }
 
@@ -600,24 +609,45 @@ const deviceOpPretty = (value: unknown) => {
   }
 }
 
-const refreshDeviceOpState = async () => {
-  if (!deviceOpLicense.value?.id) return
-  deviceOpLoading.value = true
+let readSequence = 0
+const refreshDeviceOpState = async (quiet = false) => {
+  const device = deviceOpLicense.value
+  if (!device) return
+  const sequence = ++readSequence
+  if (!quiet) deviceOpLoading.value = true
   try {
-    const response = await getDeviceOpState(deviceOpLicense.value.id)
-    deviceOpState.value = response.data || null
-  } catch (error: any) {
-    ElMessage.error(
-      error?.backendMessage ||
-        error?.message ||
-        t('pages.licenses.detail.licenseInfo.deviceOps.loadError')
-    )
+    const [state, detail] = await Promise.allSettled([
+      getDeviceOpState(device.id),
+      getLicenseDeviceDetail(device.id)
+    ])
+    if (sequence !== readSequence || deviceOpLicense.value?.id !== device.id) return
+    if (detail.status === 'fulfilled') Object.assign(device, detail.value.data)
+    if (state.status === 'fulfilled') deviceOpState.value = state.value.data || null
+    if (!quiet && (detail.status === 'rejected' || state.status === 'rejected')) {
+      ElMessage.error(t('pages.licenses.detail.licenseInfo.deviceOps.loadError'))
+    }
   } finally {
-    deviceOpLoading.value = false
+    if (sequence === readSequence) deviceOpLoading.value = false
   }
 }
 
+watch([deviceOpVisible, () => deviceOpLicense.value?.id], ([visible], _, onCleanup) => {
+  if (!visible) return
+  let closed = false
+  let timer: ReturnType<typeof setTimeout>
+  const poll = async () => {
+    if (!document.hidden) await refreshDeviceOpState(true)
+    if (!closed) timer = setTimeout(poll, 30000)
+  }
+  timer = setTimeout(poll, 30000)
+  onCleanup(() => {
+    closed = true
+    clearTimeout(timer)
+  })
+})
+
 const openDeviceOpState = async (device: LicenseDevice) => {
+  deviceOpState.value = null
   deviceOpLicense.value = device
   deviceOpVisible.value = true
   await refreshDeviceOpState()
