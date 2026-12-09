@@ -208,12 +208,12 @@ def main():
     if refresh["data"].get("hardware") != hardware:
         raise SystemExit("refresh hardware data not persisted")
 
-    devices = assert_ok(
-        request("GET", "/api/v1/licenses?authorization_code_id=" + auth_code["id"], token=token),
-        "list licenses after heartbeat",
+    device = assert_ok(
+        request("GET", f"/api/v1/licenses/{license_id}", token=token),
+        "read license detail after heartbeat",
     )
-    if devices["list"][0].get("usage_data", {}).get("hardware") != hardware:
-        raise SystemExit("heartbeat hardware data not returned by the license list")
+    if device.get("usage_data", {}).get("hardware") != hardware:
+        raise SystemExit("heartbeat hardware data not returned by license detail")
 
     backup = run_op("backup", None)
     if backup["counts"]["accounts"] != 10 or backup["bytes"] != 4096:
