@@ -18,7 +18,7 @@
 
         <div v-if="latestSnapshot" class="device-op-block">
           <h4>{{ t('pages.licenses.detail.licenseInfo.deviceOps.refreshTitle') }}</h4>
-          <el-descriptions :column="3" border size="small">
+          <el-descriptions :column="2" border size="small">
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.state')">
               {{ deviceOpStatusLabel(latestSnapshot.status) }}
             </el-descriptions-item>
@@ -37,13 +37,12 @@
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">
               {{ deviceOpLoadText(latestSnapshot) }}
             </el-descriptions-item>
-            <el-descriptions-item v-for="field in hardwareFields(latestSnapshot.data?.hardware)"
-              :key="field.key" :label="t('pages.licenses.detail.licenseInfo.deviceOps.' + field.key)">
-              {{ field.value }}
-            </el-descriptions-item>
             <el-descriptions-item v-for="field in snapshotFields" :key="field.key"
               :label="t('pages.licenses.detail.licenseInfo.deviceOps.' + field.key)">
               {{ field.value }}
+            </el-descriptions-item>
+            <el-descriptions-item :span="2" :label="t('pages.licenses.detail.licenseInfo.deviceOps.hardware')">
+              {{ hardwareText(latestSnapshot.data?.hardware) }}
             </el-descriptions-item>
           </el-descriptions>
 
@@ -66,7 +65,7 @@
 
         <div v-if="deviceOpState?.backup" class="device-op-block">
           <h4>{{ t('pages.licenses.detail.licenseInfo.deviceOps.backupTitle') }}</h4>
-          <el-descriptions :column="3" border size="small">
+          <el-descriptions :column="2" border size="small">
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.state')">
               {{ deviceOpStatusLabel(deviceOpState.backup.status) }}
             </el-descriptions-item>
@@ -262,17 +261,46 @@
           </div>
         </div>
 
-        <el-descriptions v-if="device.usage_data?.sampled_at" :column="2" size="small" border>
-          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.sampledAt')">{{ formatSampleTime(device.usage_data.sampled_at) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">{{ deviceOpLoadText({ data: device.usage_data }) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accountRatio')">{{ deviceOpAccountsText({ data: device.usage_data }) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxyRatio')">{{ deviceOpProxiesText({ data: device.usage_data }) }}</el-descriptions-item>
-          <el-descriptions-item v-for="field in hardwareFields(device.usage_data.hardware)"
-            :key="field.key" :label="t('pages.licenses.detail.licenseInfo.deviceOps.' + field.key)">
-            {{ field.value }}
-          </el-descriptions-item>
-        </el-descriptions>
+        <!-- 设备实况（运行中心跳上报） -->
+        <div class="info-section usage-section">
+          <div class="section-header">
+            <span class="section-title">
+              {{ t('pages.licenses.detail.licenseInfo.deviceOps.usageTitle') }}
+            </span>
+            <span class="section-subtitle">
+              {{ device.usage_data?.sampled_at
+                ? t('pages.licenses.detail.licenseInfo.deviceOps.usageSubtitle', { time: formatSampleTime(device.usage_data.sampled_at) })
+                : t('pages.licenses.detail.licenseInfo.deviceOps.usageEmpty') }}
+            </span>
+          </div>
+          <template v-if="device.usage_data?.sampled_at">
+            <div class="usage-stats">
+              <div class="usage-stat">
+                <div class="usage-stat-label">{{ t('pages.licenses.detail.licenseInfo.deviceOps.load') }}</div>
+                <div class="usage-stat-value">{{ deviceOpLoadText({ data: device.usage_data }) }}</div>
+              </div>
+              <div class="usage-stat">
+                <div class="usage-stat-label">{{ t('pages.licenses.detail.licenseInfo.deviceOps.accountRatio') }}</div>
+                <div class="usage-stat-value">{{ deviceOpAccountsText({ data: device.usage_data }) }}</div>
+              </div>
+              <div class="usage-stat">
+                <div class="usage-stat-label">{{ t('pages.licenses.detail.licenseInfo.deviceOps.proxyRatio') }}</div>
+                <div class="usage-stat-value">{{ deviceOpProxiesText({ data: device.usage_data }) }}</div>
+              </div>
+              <div class="usage-stat">
+                <div class="usage-stat-label">{{ t('pages.licenses.detail.licenseInfo.deviceOps.activeTasks') }}</div>
+                <div class="usage-stat-value">{{ device.usage_data.active_task_count ?? '—' }}</div>
+              </div>
+            </div>
+            <div class="usage-hardware">
+              <span class="usage-stat-label">{{ t('pages.licenses.detail.licenseInfo.deviceOps.hardware') }}</span>
+              <span>{{ hardwareText(device.usage_data.hardware) }}</span>
+            </div>
+          </template>
+        </div>
+
         <div class="download-section">
+          <div class="action-group">
           <el-button
             class="device-op-btn"
             v-if="!device.usage_data?.sampled_at"
@@ -291,6 +319,8 @@
           <el-button class="device-op-btn" @click="openDeviceOpState(device)">
             {{ t('pages.licenses.detail.licenseInfo.deviceOps.viewResult') }}
           </el-button>
+          </div>
+          <div class="action-group">
           <el-button
             class="download-license-btn"
             type="primary"
@@ -318,6 +348,7 @@
           >
             {{ t('pages.licenses.detail.actions.deleteLicense') }}
           </el-button>
+          </div>
         </div>
       </div>
     </div>
@@ -544,7 +575,8 @@ const isDeviceOpLoading = (licenseId: string, action: DeviceOpAction) => {
   return Boolean(licenseId && deviceOpLoadingMap[licenseId] === action)
 }
 
-const hardwareFields = (hardware?: {
+// 硬件配置压成一行：「型号 · 8 核 / 16 线程 · 31.8 GiB」，缺的项不显示（旧客户端整行显示 —）。
+const hardwareText = (hardware?: {
   cpu_model?: unknown
   physical_cores?: unknown
   logical_threads?: unknown
@@ -552,14 +584,18 @@ const hardwareFields = (hardware?: {
 } | null) => {
   const positiveNumber = (value: unknown) =>
     typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
-  const model = hardware?.cpu_model
+  const model = typeof hardware?.cpu_model === 'string' ? hardware.cpu_model.trim() : ''
+  const cores = positiveNumber(hardware?.physical_cores)
+  const threads = positiveNumber(hardware?.logical_threads)
   const bytes = positiveNumber(hardware?.total_memory_bytes)
-  return [
-    { key: 'cpuModel', value: typeof model === 'string' && model.trim() ? model.trim() : '—' },
-    { key: 'physicalCores', value: positiveNumber(hardware?.physical_cores) ?? '—' },
-    { key: 'logicalThreads', value: positiveNumber(hardware?.logical_threads) ?? '—' },
-    { key: 'totalMemory', value: bytes ? `${(bytes / 1024 ** 3).toFixed(1)} GiB` : '—' }
-  ]
+  const parts = [
+    model,
+    cores || threads
+      ? t('pages.licenses.detail.licenseInfo.deviceOps.coresThreads', { cores: cores ?? '—', threads: threads ?? '—' })
+      : '',
+    bytes ? `${(bytes / 1024 ** 3).toFixed(1)} GiB` : ''
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : '—'
 }
 
 const snapshotFields = computed(() => {
@@ -1175,9 +1211,65 @@ const submitAddLicense = async () => {
 
 .download-section {
   display: flex;
-  justify-content: flex-start;
+  justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+
+  .action-group {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .el-button + .el-button {
+    margin-left: 0;
+  }
+}
+
+.usage-section {
+  .usage-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .usage-stat {
+    padding: 10px 12px;
+    background: var(--app-content-bg);
+    border: 1px solid rgba(226, 226, 226, 0.8);
+  }
+
+  .usage-stat-label {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--app-text-secondary);
+  }
+
+  .usage-stat-value {
+    margin-top: 4px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 22px;
+    color: var(--app-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .usage-hardware {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--app-text-primary);
+    word-break: break-all;
+  }
+}
+
+@media (max-width: 768px) {
+  .usage-section .usage-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .revoke-license-btn {

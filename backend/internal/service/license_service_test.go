@@ -12,6 +12,7 @@ import (
 
 type deleteLicenseRepositoryStub struct {
 	license *models.License
+	updates map[string]interface{}
 	getErr  error
 	deleted bool
 }
@@ -28,7 +29,8 @@ func (r *deleteLicenseRepositoryStub) CreateLicense(context.Context, *models.Lic
 func (r *deleteLicenseRepositoryStub) UpdateLicense(context.Context, *models.License) error {
 	return nil
 }
-func (r *deleteLicenseRepositoryStub) UpdateActiveHeartbeat(context.Context, string, map[string]interface{}) error {
+func (r *deleteLicenseRepositoryStub) UpdateActiveHeartbeat(_ context.Context, _ string, updates map[string]interface{}) error {
+	r.updates = updates
 	return nil
 }
 func (r *deleteLicenseRepositoryStub) DeleteLicensePermanently(context.Context, *models.License) error {

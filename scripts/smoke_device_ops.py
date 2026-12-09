@@ -215,6 +215,28 @@ def main():
     if device.get("usage_data", {}).get("hardware") != hardware:
         raise SystemExit("heartbeat hardware data not returned by license detail")
 
+    # 新版客户端后续心跳省略 hardware，平台应沿用上一份。
+    assert_ok(
+        request(
+            "POST",
+            "/api/v1/heartbeat",
+            {
+                "license_key": license_key,
+                "hardware_fingerprint": FINGERPRINT,
+                "software_version": "1.0.22",
+                "usage_data": {"sampled_at": "2026-12-08T22:35:00+08:00"},
+            },
+        ),
+        "heartbeat without hardware",
+    )
+    device = assert_ok(
+        request("GET", f"/api/v1/licenses/{license_id}", token=token),
+        "read license detail after heartbeat without hardware",
+    )
+    usage = device.get("usage_data", {})
+    if usage.get("sampled_at") != "2026-12-08T22:35:00+08:00" or usage.get("hardware") != hardware:
+        raise SystemExit(f"heartbeat without hardware should keep previous hardware: {usage}")
+
     backup = run_op("backup", None)
     if backup["counts"]["accounts"] != 10 or backup["bytes"] != 4096:
         raise SystemExit(f"backup metadata not persisted: {backup}")

@@ -106,7 +106,7 @@ Content-Type: application/json
 
 ### 心跳上报硬件摘要
 
-Windows 客户端在现有 `usage_data.hardware` 中上报 `cpu_model`（字符串）、`physical_cores`、`logical_threads` 和 `total_memory_bytes`。手动刷新结果共用相同字段。缺少或无法采集的值在「设备实况」显示为 `—`。该摘要仅用于展示，与授权绑定指纹独立。
+Windows 客户端在现有 `usage_data.hardware` 中上报 `cpu_model`（字符串）、`physical_cores`、`logical_threads` 和 `total_memory_bytes`。手动刷新结果共用相同字段。缺少或无法采集的值在「设备实况」显示为 `—`。该摘要仅用于展示，与授权绑定指纹独立。硬件配置不变，新版客户端只在每次启动后首次成功心跳时携带 `hardware`，之后的心跳省略该字段，平台沿用库中上一份；老客户端每次都携带，以本次上报为准。
 
 ### 心跳响应新增字段
 

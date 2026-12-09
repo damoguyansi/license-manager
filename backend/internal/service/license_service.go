@@ -604,6 +604,15 @@ func (s *licenseService) Heartbeat(ctx context.Context, req *models.HeartbeatReq
 	now := time.Now()
 	updates := map[string]interface{}{"last_heartbeat": now, "last_online_ip": clientIP}
 	if req.UsageData != nil {
+		// 硬件配置不变，客户端只在启动后首次成功心跳时上报，之后沿用库里上一份。
+		if _, ok := req.UsageData["hardware"]; !ok && len(license.UsageData) > 0 {
+			var previous struct {
+				Hardware json.RawMessage `json:"hardware"`
+			}
+			if json.Unmarshal(license.UsageData, &previous) == nil && len(previous.Hardware) > 0 {
+				req.UsageData["hardware"] = previous.Hardware
+			}
+		}
 		if data, err := json.Marshal(req.UsageData); err == nil {
 			updates["usage_data"] = models.JSON(data)
 		}

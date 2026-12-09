@@ -469,10 +469,11 @@
             "missingLicense": "未找到许可证信息"
           },
           "deviceOps": {
-            "cpuModel": "CPU 型号",
-            "physicalCores": "物理核心数",
-            "logicalThreads": "逻辑线程数",
-            "totalMemory": "总内存",
+            "usageTitle": "设备实况",
+            "usageSubtitle": "（最近一次心跳上报：{time}）",
+            "usageEmpty": "（暂无数据：客户端版本较旧或尚未上报）",
+            "hardware": "硬件配置",
+            "coresThreads": "{cores} 核 / {threads} 线程",
             "refresh": "刷新实况",
             "backup": "创建本机备份",
             "viewResult": "查看最近结果",
