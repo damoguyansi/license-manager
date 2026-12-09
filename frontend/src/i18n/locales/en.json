@@ -480,6 +480,7 @@
             "status": {
               "pending": "Waiting for device",
               "claimed": "Waiting for result",
+              "persist_failed": "Result could not be saved",
               "expired": "Unknown",
               "ok": "Done",
               "busy": "Device busy",

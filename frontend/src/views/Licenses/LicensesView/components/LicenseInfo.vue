@@ -11,7 +11,7 @@
         <el-alert
           v-if="deviceOpState?.pending"
           :title="deviceOpPendingTitle"
-          :type="deviceOpState.pending.status === 'expired' ? 'warning' : 'info'"
+          :type="['expired', 'persist_failed'].includes(deviceOpState.pending.status) ? 'warning' : 'info'"
           :closable="false"
           show-icon
         />

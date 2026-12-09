@@ -172,3 +172,37 @@ func TestInvalidLicenseIDRejected(t *testing.T) {
 		t.Fatal("path traversal license id must be rejected")
 	}
 }
+
+func TestCompleteRetainsCommandUntilResultIsSaved(t *testing.T) {
+	dir := t.TempDir()
+	store := New(dir, time.Minute, 5)
+	license := testLicense("license-write")
+	op, err := store.Enqueue(license.ID, models.DeviceOpActionBackup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.Claim(license.ID) == nil {
+		t.Fatal("command was not claimed")
+	}
+	blockedDir := filepath.Join(dir, license.ID)
+	if err := os.WriteFile(blockedDir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	req := &models.DeviceOpResultRequest{OpID: op.OpID, Status: "ok"}
+	if ok, err := store.Complete(license, req); ok || err == nil {
+		t.Fatalf("disk failure should reject the result: %v, %v", ok, err)
+	}
+	if pending := store.State(license.ID).Pending; pending == nil || pending.Status != "persist_failed" {
+		t.Fatalf("missing persistence failure state: %+v", pending)
+	}
+	if err := os.Remove(blockedDir); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.Complete(license, req); !ok || err != nil {
+		t.Fatalf("original result should be accepted after recovery: %v, %v", ok, err)
+	}
+	state := store.State(license.ID)
+	if state.Pending != nil || state.Backup == nil || state.Backup.OpID != op.OpID {
+		t.Fatalf("result must be saved before the command is removed: %+v", state)
+	}
+}

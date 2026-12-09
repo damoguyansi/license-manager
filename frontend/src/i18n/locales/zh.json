@@ -480,6 +480,7 @@
             "status": {
               "pending": "等待设备领取",
               "claimed": "等待设备回报",
+              "persist_failed": "结果暂未保存",
               "expired": "结果未知",
               "ok": "完成",
               "busy": "设备忙",

@@ -36,7 +36,7 @@ type DeviceOpResultRequest struct {
 type DeviceOpStateItem struct {
 	OpID      string     `json:"op_id"`
 	Action    string     `json:"action"`
-	Status    string     `json:"status"` // pending | claimed | expired
+	Status    string     `json:"status"` // pending | claimed | persist_failed | expired
 	IssuedAt  time.Time  `json:"issued_at"`
 	ClaimedAt *time.Time `json:"claimed_at,omitempty"`
 }

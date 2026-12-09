@@ -145,6 +145,7 @@ def main():
                 "POST",
                 "/api/v1/heartbeat",
                 {
+                    "device_ops_ready": True,
                     "license_key": license_key,
                     "hardware_fingerprint": FINGERPRINT,
                     "software_version": "1.0.17",

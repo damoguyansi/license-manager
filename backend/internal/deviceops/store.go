@@ -20,8 +20,10 @@ import (
 var licenseIDPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 type pendingOp struct {
-	op        *models.DeviceOp
-	claimedAt *time.Time
+	op            *models.DeviceOp
+	claimedAt     *time.Time
+	persistFailed bool
+	writing       bool
 }
 
 // Store 一期只做两件事：
@@ -64,7 +66,7 @@ func (s *Store) Enqueue(licenseID, action string) (*models.DeviceOp, error) {
 	defer s.mu.Unlock()
 
 	if p, ok := s.pending[licenseID]; ok {
-		if now.Sub(p.op.IssuedAt) <= s.ttl {
+		if p.writing || now.Sub(p.op.IssuedAt) <= s.ttl {
 			cp := *p.op
 			return &cp, nil
 		}
@@ -89,6 +91,9 @@ func (s *Store) Claim(licenseID string) *models.DeviceOp {
 
 	p, ok := s.pending[licenseID]
 	if !ok {
+		return nil
+	}
+	if p.writing {
 		return nil
 	}
 	if now.Sub(p.op.IssuedAt) > s.ttl {
@@ -121,6 +126,9 @@ func (s *Store) State(licenseID string) *models.DeviceOpState {
 			claimed := *p.claimedAt
 			item.ClaimedAt = &claimed
 		}
+		if p.persistFailed {
+			item.Status = "persist_failed"
+		}
 		if now.Sub(p.op.IssuedAt) > s.ttl {
 			item.Status = "expired"
 		}
@@ -146,13 +154,17 @@ func (s *Store) Complete(license *models.License, req *models.DeviceOpResultRequ
 		s.mu.Unlock()
 		return false, nil
 	}
+	if p.writing {
+		s.mu.Unlock()
+		return false, errors.New("device result write in progress")
+	}
 	if now.Sub(p.op.IssuedAt) > s.ttl {
 		delete(s.pending, license.ID)
 		s.mu.Unlock()
 		return false, nil
 	}
+	p.writing = true
 	action := p.op.Action
-	delete(s.pending, license.ID)
 	s.mu.Unlock()
 
 	status := strings.TrimSpace(req.Status)
@@ -179,13 +191,21 @@ func (s *Store) Complete(license *models.License, req *models.DeviceOpResultRequ
 		snap.FinishedAt = strings.TrimSpace(*req.FinishedAt)
 	}
 
-	if err := s.writeSnapshot(license.ID, action, snap, now); err != nil {
-		return true, err
+	err := s.writeSnapshot(license.ID, action, snap, now)
+	if err == nil {
+		// 索引失败不影响已经落盘的结果。
+		_ = s.writeDeviceMeta(license, now)
+		s.prune(license.ID, action)
 	}
-	// device.json 只是给人看的索引，写失败不影响结果本身。
-	_ = s.writeDeviceMeta(license, now)
-	s.prune(license.ID, action)
-	return true, nil
+	s.mu.Lock()
+	if err != nil {
+		p.writing = false
+		p.persistFailed = true
+	} else {
+		delete(s.pending, license.ID)
+	}
+	s.mu.Unlock()
+	return err == nil, err
 }
 
 // History 返回某类结果的历史文件（最新在前）。

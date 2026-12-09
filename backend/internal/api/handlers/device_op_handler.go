@@ -121,9 +121,15 @@ func (h *DeviceOpHandler) Result(c *gin.Context) {
 		return
 	}
 
-	// 落盘失败也返回成功：一期允许丢失，设备不重试。
-	_, _ = h.store.Complete(license, &req)
-	h.ok(c, lang, gin.H{"ok": true})
+	accepted, err := h.store.Complete(license, &req)
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, models.ErrorResponse{
+			Code: "900004", Message: i18n.GetErrorMessage("900004", lang),
+			Timestamp: time.Now().Format(time.RFC3339),
+		})
+		return
+	}
+	h.ok(c, lang, gin.H{"ok": accepted, "ignored": !accepted})
 }
 
 func (h *DeviceOpHandler) loadLicense(c *gin.Context, lang string) (*models.License, error) {

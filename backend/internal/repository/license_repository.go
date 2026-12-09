@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"math"
 	"time"
 
@@ -201,6 +202,22 @@ func (r *licenseRepository) CreateLicense(ctx context.Context, license *models.L
 // UpdateLicense 更新许可证信息
 func (r *licenseRepository) UpdateLicense(ctx context.Context, license *models.License) error {
 	return r.db.WithContext(ctx).Save(license).Error
+}
+
+// UpdateActiveHeartbeat only updates telemetry belonging to an active license.
+func (r *licenseRepository) UpdateActiveHeartbeat(ctx context.Context, id string, fields map[string]interface{}) error {
+	result := r.db.WithContext(ctx).Model(&models.License{}).
+		Where("id = ? AND status = ?", id, "active").Updates(fields)
+	if result.Error != nil || result.RowsAffected > 0 {
+		return result.Error
+	}
+	// MySQL can report zero affected rows for an identical update.
+	var license models.License
+	err := r.db.WithContext(ctx).Select("id").Where("id = ? AND status = ?", id, "active").First(&license).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrLicenseNotFound
+	}
+	return err
 }
 
 // DeleteLicensePermanently 物理删除许可证，释放授权码与硬件指纹唯一约束。

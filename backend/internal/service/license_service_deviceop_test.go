@@ -29,6 +29,11 @@ func TestHeartbeatClaimsDeviceOpOnce(t *testing.T) {
 		HardwareFingerprint: "fp-1",
 	}
 
+	legacy, err := svc.Heartbeat(context.Background(), req, "127.0.0.1")
+	if err != nil || legacy.DeviceOp != nil {
+		t.Fatalf("legacy heartbeat must not claim a command: %+v, %v", legacy, err)
+	}
+	req.DeviceOpsReady = true
 	resp, err := svc.Heartbeat(context.Background(), req, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("heartbeat: %v", err)
