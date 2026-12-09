@@ -23,19 +23,23 @@
               {{ deviceOpStatusLabel(latestSnapshot.status) }}
             </el-descriptions-item>
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.sampledAt')">
-              {{ formatDateTime(latestSnapshot.sampled_at || '') }}
+              {{ latestSnapshot.sampled_at ? formatSampleTime(latestSnapshot.sampled_at) : '—' }}
             </el-descriptions-item>
             <el-descriptions-item v-if="latestSnapshot.received_at" :label="t('pages.licenses.detail.licenseInfo.deviceOps.receivedAt')">
               {{ formatDateTime(latestSnapshot.received_at) }}
             </el-descriptions-item>
-            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accounts')">
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accountRatio')">
               {{ deviceOpAccountsText(latestSnapshot) }}
             </el-descriptions-item>
-            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxies')">
+            <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxyRatio')">
               {{ deviceOpProxiesText(latestSnapshot) }}
             </el-descriptions-item>
             <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">
               {{ deviceOpLoadText(latestSnapshot) }}
+            </el-descriptions-item>
+            <el-descriptions-item v-for="field in snapshotFields" :key="field.key"
+              :label="t('pages.licenses.detail.licenseInfo.deviceOps.' + field.key)">
+              {{ field.value }}
             </el-descriptions-item>
           </el-descriptions>
 
@@ -50,7 +54,10 @@
             <el-table-column prop="state" :label="t('pages.licenses.detail.licenseInfo.deviceOps.state')" width="120" />
             <el-table-column prop="accounts" :label="t('pages.licenses.detail.licenseInfo.deviceOps.accountCount')" width="100" />
           </el-table>
-          <pre v-else-if="latestSnapshot.data" class="device-op-json">{{ deviceOpPretty(latestSnapshot.data) }}</pre>
+          <details v-if="latestSnapshot.data" class="device-op-details">
+            <summary>JSON</summary>
+            <pre class="device-op-json">{{ deviceOpPretty(latestSnapshot.data) }}</pre>
+          </details>
         </div>
 
         <div v-if="deviceOpState?.backup" class="device-op-block">
@@ -252,10 +259,10 @@
         </div>
 
         <el-descriptions v-if="device.usage_data?.sampled_at" :column="2" size="small" border>
-          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.sampledAt')">{{ formatDateTime(device.usage_data.sampled_at) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.sampledAt')">{{ formatSampleTime(device.usage_data.sampled_at) }}</el-descriptions-item>
           <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.load')">{{ deviceOpLoadText({ data: device.usage_data }) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accounts')">{{ deviceOpAccountsText({ data: device.usage_data }) }}</el-descriptions-item>
-          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxies')">{{ deviceOpProxiesText({ data: device.usage_data }) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.accountRatio')">{{ deviceOpAccountsText({ data: device.usage_data }) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('pages.licenses.detail.licenseInfo.deviceOps.proxyRatio')">{{ deviceOpProxiesText({ data: device.usage_data }) }}</el-descriptions-item>
         </el-descriptions>
         <div class="download-section">
           <el-button
@@ -339,7 +346,7 @@ import {
   revokeLicense,
   deleteLicenseDevice
 } from '@/api/license'
-import { formatDate } from '@/utils/date'
+import { formatDate, formatDateTime as formatSampleTime } from '@/utils/date'
 
 interface Props {
   licenseData: AuthorizationCode | null
@@ -529,6 +536,23 @@ const isDeviceOpLoading = (licenseId: string, action: DeviceOpAction) => {
   return Boolean(licenseId && deviceOpLoadingMap[licenseId] === action)
 }
 
+const snapshotFields = computed(() => {
+  const data = latestSnapshot.value?.data
+  if (!data) return []
+  const fields = [
+    { key: 'activeTasks', value: data.active_task_count },
+    { key: 'launchWaiting', value: data.load?.launch_waiting },
+    { key: 'pacer', value: data.load?.pacer_pct, unit: '%' },
+    { key: 'signers', value: data.load?.signer_workers },
+    { key: 'txRate', value: data.load?.tx_mbps, unit: ' Mbps' }
+  ].map(({ key, value, unit }) => ({
+    key, value: typeof value === 'number' ? value + (unit || '') : '—'
+  }))
+  if (data.revoked_at) fields.push({ key: 'revokedAt', value: formatSampleTime(data.revoked_at) })
+  if (data.revoke_reason) fields.push({ key: 'revokeReason', value: data.revoke_reason })
+  return fields
+})
+
 const deviceOpTaskRows = computed(() => {
   const tasks = latestSnapshot.value?.data?.tasks
   if (!Array.isArray(tasks)) return []
@@ -584,8 +608,8 @@ const deviceOpLoadText = (snapshot: { data?: Record<string, any> }) => {
   const parts: string[] = []
   const cpu = load.cpu ?? load.cpu_percent
   const mem = load.mem ?? load.mem_percent
-  if (typeof cpu === 'number') parts.push(`CPU ${Math.round(cpu)}%`)
-  if (typeof mem === 'number') parts.push(`MEM ${Math.round(mem)}%`)
+  if (typeof cpu === 'number') parts.push(`CPU ${Number(cpu.toFixed(2))}%`)
+  if (typeof mem === 'number') parts.push(`MEM ${Number(mem.toFixed(2))}%`)
   return parts.length ? parts.join(' / ') : '-'
 }
 
@@ -1179,6 +1203,9 @@ const submitAddLicense = async () => {
 .device-op-table {
   margin-top: 12px;
 }
+
+.device-op-details { margin-top: 12px; }
+.device-op-details summary { cursor: pointer; }
 
 .device-op-json {
   margin: 12px 0 0;
