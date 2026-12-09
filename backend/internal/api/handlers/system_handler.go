@@ -28,7 +28,11 @@ func NewSystemHandler(systemService service.SystemService) *SystemHandler {
 // @Success 200 {object} models.HealthResponse "健康状态"
 // @Router /health [get]
 func (h *SystemHandler) HealthCheck(c *gin.Context) {
-	response := h.systemService.GetHealthStatus()
+	response := h.systemService.GetHealthStatus(c.Request.Context())
+	if response.Status != "healthy" {
+		c.JSON(http.StatusServiceUnavailable, response)
+		return
+	}
 	c.JSON(http.StatusOK, response)
 }
 

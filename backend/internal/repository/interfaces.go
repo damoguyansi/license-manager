@@ -97,6 +97,7 @@ type LicenseRepository interface {
 
 	// UpdateLicense 更新许可证信息
 	UpdateLicense(ctx context.Context, license *models.License) error
+	UpdateActiveHeartbeat(ctx context.Context, id string, fields map[string]interface{}) error
 
 	// DeleteLicensePermanently 物理删除许可证
 	DeleteLicensePermanently(ctx context.Context, license *models.License) error

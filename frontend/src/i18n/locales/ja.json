@@ -480,6 +480,7 @@
             "status": {
               "pending": "デバイス待ち",
               "claimed": "結果待ち",
+              "persist_failed": "結果を保存できませんでした",
               "expired": "不明",
               "ok": "完了",
               "busy": "デバイス忙しい",

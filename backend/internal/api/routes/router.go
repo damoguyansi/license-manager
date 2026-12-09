@@ -57,7 +57,11 @@ func SetupRouter() *gin.Engine {
 
 	// 初始化服务层
 	authService := service.NewAuthService(userRepo)
-	systemService := service.NewSystemService()
+	sqlDB, err := db.DB()
+	if err != nil {
+		log.WithError(err).Error("database health probe unavailable")
+	}
+	systemService := service.NewSystemService(sqlDB)
 	customerService := service.NewCustomerService(customerRepo)
 	authCodeService := service.NewAuthorizationCodeService(authCodeRepo, customerRepo, licenseRepo)
 	enumService := service.NewEnumService()

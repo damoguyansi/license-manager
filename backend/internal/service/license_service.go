@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"license-manager/internal/config"
@@ -21,12 +22,14 @@ import (
 
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type licenseService struct {
 	licenseRepo   repository.LicenseRepository
 	db            *gorm.DB
 	logger        *logrus.Logger
+	rsaKeyMu      sync.Mutex
 	rsaPrivateKey *utils.RSAPrivateKey // RSA私钥（缓存）
 	deviceOps     *deviceops.Store     // 设备运维待办（内存）+ 结果目录
 }
@@ -353,6 +356,7 @@ func (s *licenseService) GenerateLicenseFile(ctx context.Context, id string) ([]
 
 	// 包含授权码信息
 	if license.AuthorizationCode != nil {
+		licenseFileData["config_updated_at"] = license.AuthorizationCode.UpdatedAt
 		licenseFileData["authorization_code"] = license.AuthorizationCode.Code
 		licenseFileData["start_date"] = license.AuthorizationCode.StartDate
 		licenseFileData["end_date"] = license.AuthorizationCode.EndDate
@@ -423,41 +427,61 @@ func (s *licenseService) ActivateLicense(ctx context.Context, req *models.Activa
 		return nil, i18n.NewI18nError("900001", lang)
 	}
 
-	// 获取授权码信息
-	authCode, err := s.licenseRepo.GetAuthorizationCodeByCode(ctx, req.AuthorizationCode)
+	auth, err := s.licenseRepo.GetAuthorizationCodeByCode(ctx, req.AuthorizationCode)
+	if errors.Is(err, repository.ErrAuthorizationCodeNotFound) {
+		return nil, i18n.NewI18nError("300001", lang)
+	}
 	if err != nil {
-		if errors.Is(err, repository.ErrAuthorizationCodeNotFound) {
-			return nil, i18n.NewI18nError("300001", lang) // 授权码不存在
-		}
 		return nil, i18n.NewI18nError("900004", lang, err.Error())
 	}
 
-	// 检查授权码状态和有效期
-	now := time.Now()
-	if authCode.IsLocked {
-		return nil, i18n.NewI18nError("300003", lang) // 授权码已被锁定
-	}
-	if now.Before(authCode.StartDate) || now.After(authCode.EndDate) {
-		return nil, i18n.NewI18nError("300001", lang) // 授权码已过期
-	}
-
-	// 使用事务确保并发安全
+	// 锁定授权码行，在同一个事务中核对状态、保留名额并写入。
 	var response *models.ActivateResponse
-	err = s.db.Transaction(func(tx *gorm.DB) error {
-		// 检查当前激活数量
-		count, err := s.licenseRepo.GetActiveLicenseCount(ctx, authCode.ID)
-		if err != nil {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var authCode models.AuthorizationCode
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND code = ?", auth.ID, req.AuthorizationCode).First(&authCode).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return i18n.NewI18nError("300001", lang)
+			}
+			return err
+		}
+		now := time.Now()
+		if authCode.IsLocked {
+			return i18n.NewI18nError("300003", lang)
+		}
+		if now.Before(authCode.StartDate) || now.After(authCode.EndDate) {
+			return i18n.NewI18nError("300001", lang)
+		}
+
+		var count int64
+		if err := tx.Model(&models.License{}).
+			Where("authorization_code_id = ? AND status = ?", authCode.ID, "active").
+			Count(&count).Error; err != nil {
 			return err
 		}
 
 		// 检查是否已存在相同硬件指纹的许可证
 		var existingLicense models.License
-		err = tx.Where("authorization_code_id = ? AND hardware_fingerprint = ?",
+		err := tx.Select("id").Where("authorization_code_id = ? AND hardware_fingerprint = ?",
 			authCode.ID, req.HardwareFingerprint).First(&existingLicense).Error
+		if err == nil {
+			// 使用主键锁定已有行，避免为无记录设备在索引范围加间隙锁。
+			id := existingLicense.ID
+			err = tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				First(&existingLicense, "id = ?", id).Error
+		}
 
 		if err == nil {
-			// 已存在，直接激活
-			existingLicense.Status = "active"
+			if existingLicense.Status == "revoked" {
+				return i18n.NewI18nError("300007", lang)
+			}
+			if existingLicense.Status != "active" {
+				if count >= int64(authCode.MaxActivations) {
+					return repository.ErrLicenseNotFound
+				}
+				existingLicense.Status = "active"
+			}
 			existingLicense.ActivationIP = &clientIP
 			now := time.Now()
 			existingLicense.ActivatedAt = &now
@@ -469,7 +493,7 @@ func (s *licenseService) ActivateLicense(ctx context.Context, req *models.Activa
 			}
 
 			// 生成许可证文件
-			licenseFile, err := s.generateLicenseFileContent(&existingLicense, authCode)
+			licenseFile, err := s.generateLicenseFileContent(&existingLicense, &authCode)
 			if err != nil {
 				return err
 			}
@@ -484,7 +508,6 @@ func (s *licenseService) ActivateLicense(ctx context.Context, req *models.Activa
 			return err
 		}
 
-		// 检查激活数量限制
 		if count >= int64(authCode.MaxActivations) {
 			return repository.ErrLicenseNotFound // 使用已有错误，表示激活数量已达上限
 		}
@@ -520,7 +543,7 @@ func (s *licenseService) ActivateLicense(ctx context.Context, req *models.Activa
 		}
 
 		// 生成许可证文件
-		licenseFile, err := s.generateLicenseFileContent(license, authCode)
+		licenseFile, err := s.generateLicenseFileContent(license, &authCode)
 		if err != nil {
 			return err
 		}
@@ -534,6 +557,10 @@ func (s *licenseService) ActivateLicense(ctx context.Context, req *models.Activa
 	})
 
 	if err != nil {
+		var business *i18n.I18nError
+		if errors.As(err, &business) {
+			return nil, business
+		}
 		if errors.Is(err, repository.ErrLicenseNotFound) {
 			return nil, i18n.NewI18nError("300004", lang) // 激活数量已达上限
 		}
@@ -561,55 +588,70 @@ func (s *licenseService) Heartbeat(ctx context.Context, req *models.HeartbeatReq
 		return nil, i18n.NewI18nError("900004", lang, err.Error())
 	}
 
+	if !strings.EqualFold(strings.TrimSpace(req.HardwareFingerprint), strings.TrimSpace(license.HardwareFingerprint)) {
+		return nil, i18n.NewI18nError("300005", lang)
+	}
+
 	// 检查许可证状态
 	if license.Status == "revoked" {
 		return nil, i18n.NewI18nError("300007", lang) // 许可证已被撤销
 	}
 
-	// 更新心跳时间和使用数据
+	if license.Status != "active" {
+		return &models.HeartbeatResponse{Status: license.Status}, nil
+	}
+
 	now := time.Now()
-	license.LastHeartbeat = &now
-	license.LastOnlineIP = &clientIP
-
-	// 更新使用数据
+	updates := map[string]interface{}{"last_heartbeat": now, "last_online_ip": clientIP}
 	if req.UsageData != nil {
-		usageDataBytes, err := json.Marshal(req.UsageData)
-		if err == nil {
-			license.UsageData = models.JSON(usageDataBytes)
+		if data, err := json.Marshal(req.UsageData); err == nil {
+			updates["usage_data"] = models.JSON(data)
 		}
 	}
 
-	// 检查配置是否有更新
-	configUpdated := false
 	var licenseFile *string
-
-	if req.ConfigUpdatedAt != nil && license.AuthorizationCode != nil {
-		clientConfigTime, err := time.Parse(time.RFC3339, *req.ConfigUpdatedAt)
-		if err == nil && license.AuthorizationCode.UpdatedAt.After(clientConfigTime) {
-			configUpdated = true
-			// 生成新的许可证文件
-			fileContent, err := s.generateLicenseFileContent(license, license.AuthorizationCode)
-			if err == nil {
-				licenseFile = &fileContent
-				license.ConfigUpdatedAt = &now
+	if auth := license.AuthorizationCode; auth != nil {
+		var clientConfigTime time.Time
+		if req.ConfigUpdatedAt != nil {
+			clientConfigTime, _ = time.Parse(time.RFC3339Nano, *req.ConfigUpdatedAt)
+		}
+		// 签名载荷内记录配置版本，旧授权没有版本也能同步。
+		if auth.UpdatedAt.After(clientConfigTime) {
+			license.ConfigUpdatedAt = &auth.UpdatedAt
+			file, err := s.generateLicenseFileContent(license, auth)
+			if err != nil {
+				return nil, i18n.NewI18nError("900004", lang, err.Error())
 			}
+			licenseFile = &file
+			updates["config_updated_at"] = auth.UpdatedAt
 		}
 	}
 
-	// 保存更新
-	if err := s.licenseRepo.UpdateLicense(ctx, license); err != nil {
+	if err := s.licenseRepo.UpdateActiveHeartbeat(ctx, license.ID, updates); err != nil {
+		if errors.Is(err, repository.ErrLicenseNotFound) {
+			current, lookupErr := s.licenseRepo.GetLicenseByKey(ctx, req.LicenseKey)
+			if lookupErr == nil {
+				if current.Status == "revoked" {
+					return nil, i18n.NewI18nError("300007", lang)
+				}
+				return &models.HeartbeatResponse{Status: current.Status}, nil
+			}
+			if errors.Is(lookupErr, repository.ErrLicenseNotFound) {
+				return nil, i18n.NewI18nError("300006", lang)
+			}
+			err = lookupErr
+		}
 		return nil, i18n.NewI18nError("900004", lang, err.Error())
 	}
 
-	// 授权成功后再领取待办：旧客户端忽略该字段；指令本身不影响授权结果。
 	var deviceOp *models.DeviceOp
-	if license.Status == "active" && s.deviceOps != nil {
+	if req.DeviceOpsReady && s.deviceOps != nil {
 		deviceOp = s.deviceOps.Claim(license.ID)
 	}
 
 	response := &models.HeartbeatResponse{
 		Status:            license.Status,
-		ConfigUpdated:     configUpdated,
+		ConfigUpdated:     licenseFile != nil,
 		LicenseFile:       licenseFile,
 		HeartbeatInterval: 300,
 		DeviceOp:          deviceOp,
@@ -632,6 +674,7 @@ func (s *licenseService) generateLicenseFileContent(license *models.License, aut
 	}
 
 	if authCode != nil {
+		licenseFileData["config_updated_at"] = authCode.UpdatedAt
 		licenseFileData["authorization_code"] = authCode.Code
 		licenseFileData["start_date"] = authCode.StartDate
 		licenseFileData["end_date"] = authCode.EndDate
@@ -668,6 +711,8 @@ func (s *licenseService) generateLicenseFileContent(license *models.License, aut
 
 // loadRSAPrivateKey 加载RSA私钥（懒加载）
 func (s *licenseService) loadRSAPrivateKey() (*utils.RSAPrivateKey, error) {
+	s.rsaKeyMu.Lock()
+	defer s.rsaKeyMu.Unlock()
 	if s.rsaPrivateKey != nil {
 		return s.rsaPrivateKey, nil
 	}

@@ -159,6 +159,7 @@ type HeartbeatRequest struct {
 	ConfigUpdatedAt     *string                `json:"config_updated_at,omitempty"`             // 客户端配置更新时间，可选
 	UsageData           map[string]interface{} `json:"usage_data,omitempty"`                    // 使用数据，可选
 	SoftwareVersion     *string                `json:"software_version,omitempty"`              // 软件版本，可选
+	DeviceOpsReady      bool                   `json:"device_ops_ready,omitempty"`
 }
 
 // HeartbeatResponse 心跳检测响应结构

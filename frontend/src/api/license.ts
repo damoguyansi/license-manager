@@ -394,7 +394,7 @@ export function getAuthorizationChanges(
 
 // 设备运维：心跳捎带指令 + 目录快照
 export type DeviceOpAction = 'refresh' | 'backup'
-export type DeviceOpStatus = 'pending' | 'claimed' | 'expired'
+export type DeviceOpStatus = 'pending' | 'claimed' | 'persist_failed' | 'expired'
 
 export interface DeviceOp {
   op_id: string

@@ -28,6 +28,9 @@ func (r *deleteLicenseRepositoryStub) CreateLicense(context.Context, *models.Lic
 func (r *deleteLicenseRepositoryStub) UpdateLicense(context.Context, *models.License) error {
 	return nil
 }
+func (r *deleteLicenseRepositoryStub) UpdateActiveHeartbeat(context.Context, string, map[string]interface{}) error {
+	return nil
+}
 func (r *deleteLicenseRepositoryStub) DeleteLicensePermanently(context.Context, *models.License) error {
 	r.deleted = true
 	return nil

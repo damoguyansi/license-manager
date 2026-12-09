@@ -14,7 +14,7 @@ type AuthService interface {
 
 // SystemService 系统服务接口
 type SystemService interface {
-	GetHealthStatus() *models.HealthResponse
+	GetHealthStatus(ctx context.Context) *models.HealthResponse
 	GetSystemInfo() map[string]interface{}
 }
 

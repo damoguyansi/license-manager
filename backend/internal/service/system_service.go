@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"database/sql"
 	"runtime"
 	"time"
 
@@ -9,21 +11,29 @@ import (
 
 type systemService struct {
 	startTime time.Time
+	db        *sql.DB
 }
 
 // NewSystemService 创建系统服务实例
-func NewSystemService() SystemService {
+func NewSystemService(db *sql.DB) SystemService {
 	return &systemService{
 		startTime: time.Now(),
+		db:        db,
 	}
 }
 
 // GetHealthStatus 获取健康状态
-func (s *systemService) GetHealthStatus() *models.HealthResponse {
+func (s *systemService) GetHealthStatus(ctx context.Context) *models.HealthResponse {
 	uptime := time.Since(s.startTime)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	status, database := "healthy", "healthy"
+	if s.db == nil || s.db.PingContext(ctx) != nil {
+		status, database = "unhealthy", "unhealthy"
+	}
 
 	return &models.HealthResponse{
-		Status:    "healthy",
+		Status:    status,
 		Timestamp: time.Now().Format(time.RFC3339),
 		Version:   "1.0.0",
 		Uptime:    uptime.String(),
@@ -35,7 +45,7 @@ func (s *systemService) GetHealthStatus() *models.HealthResponse {
 			NumGoroutine: runtime.NumGoroutine(),
 		},
 		Services: map[string]string{
-			"database": "healthy", // 这里可以检查数据库连接状态
+			"database": database,
 		},
 	}
 }
